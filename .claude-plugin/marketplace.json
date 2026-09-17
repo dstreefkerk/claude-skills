@@ -39,6 +39,12 @@
       "description": "Productivity skills — PowerPoint speaker notes for technical presentations, and Microsoft Stream transcript extraction with slide detection.",
       "source": "./plugins/productivity",
       "category": "productivity"
+    },
+    {
+      "name": "threat-modeling",
+      "description": "Design-time threat modelling — Shostack baseline extended for AI/ML, cloud-native, CI/CD, API security, sprint-pace TM, Australian regulated industry, OT/ICS, hardware, medical device and automotive — plus artefact generation (TM documents, risk registers, kickoff packs, executive summaries).",
+      "source": "./plugins/threat-modeling",
+      "category": "security"
     }
   ]
 }

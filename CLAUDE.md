@@ -9,6 +9,7 @@ Personal Claude Code plugin repo — skills, agents, and commands packaged for p
 | `powershell` | skill: `powershell` | development |
 | `sentinel` | skills: `codeless-connectors`, `kql-expert`, `sentinel-arm-generator`, `sentinel-use-case-documentor` | security |
 | `cyber` | skill: `cyber-impact-statement` | security |
+| `threat-modeling` | skills: `threat-modeling`, `threat-modeling-artefacts` — **managed by the publish workflow in the private `threat-modeling-skill` repo; do not hand-edit** | security |
 | `tech-researcher` | agents: `research-critic`, `deep-research-specialist`; command: `research` | productivity |
 | `reflect` | skill: `reflect` | productivity |
 | `productivity` | skills: `slide-notes`, `stream-transcript` | productivity |
@@ -33,6 +34,11 @@ claude-skills/
 │   ├── cyber/
 │   │   ├── .claude-plugin/plugin.json
 │   │   └── skills/cyber-impact-statement/
+│   ├── threat-modeling/                 <- synced from private repo; do not hand-edit
+│   │   ├── .claude-plugin/plugin.json
+│   │   └── skills/
+│   │       ├── threat-modeling/
+│   │       └── threat-modeling-artefacts/
 │   ├── tech-researcher/
 │   │   ├── .claude-plugin/plugin.json
 │   │   ├── agents/
