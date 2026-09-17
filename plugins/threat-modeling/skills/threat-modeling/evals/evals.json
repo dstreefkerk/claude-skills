@@ -1,0 +1,671 @@
+{
+  "schema": "threat-modeling-evals/v1",
+  "notes": "Evals 1-5 cover the Shostack 2014 core (STRIDE/DFD, attack trees, privacy, accounts/identity, threat-model critique). Evals 6-10 cover the AI/ML extension (RAG chatbot, agentic AI, adversarial ML, AI pipeline, AI governance). Evals 11-15 cover the cloud-native extension. Evals 16-20 cover the CI/CD and software-supply-chain extension. Evals 21-25 cover the API security extension. Evals 26-30 cover the sprint-pace threat-modelling extension. Evals 31-35 cover the Australian privacy and regulated-industry extension (APP walkthrough, APRA-regulated lender, identity document handling, regulated AI gap analysis, vendor cross-border data sharing). Each eval declares an `expectations` array of verifiable, specific items a high-quality answer must cover. Last audited 2026-05-20: evals 20, 31, 32, 34 updated for SLSA v1.2 Source Track; APRA CPS 230 in-force / CPS 231 superseded; statutory tort for serious invasions of privacy now in force from June 2025; ADM transparency obligations imminent (10 December 2026). Audited 2026-09-16: evals 6, 8, 10, 32, 34 updated for OWASP LLM Top 10 2026 IDs; ATLAS AI technique naming; Guidance for AI Adoption and the abandonment of mandatory AU guardrails; EU AI Act Digital Omnibus deferral (Annex III to 2 December 2027); CPS 231 transition closed and CPS 230 amendments effective 1 July 2026. No evals added — the eight extension files added since May (OT/ICS, TEE, hardware, medical, automotive, AI-assisted TM, D3FEND, methodology) remain without dedicated evals; candidates for the next major update.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Threat model a simple web app — STRIDE walkthrough",
+      "prompt": "Threat model a typical web app: a Node.js API behind an nginx reverse proxy, talking to a PostgreSQL database, with user login via username/password and session cookies. Walk me through it.",
+      "expectations": [
+        "Anchors the answer in the four questions from SKILL.md (model the system, find threats, mitigate, validate).",
+        "Starts with a data flow diagram (DFD) — names external entities (browser, attacker, other systems), processes (nginx, Node app), data store (PostgreSQL), and the data flows between them.",
+        "Identifies trust boundaries explicitly: browser-to-nginx (Internet boundary), nginx-to-Node (process boundary if separate), Node-to-PostgreSQL (DB boundary), and the login boundary at authentication.",
+        "Applies STRIDE per element, not just generically. At minimum covers: Spoofing (user/server identity, session fixation), Tampering (request bodies, DB writes, parameter manipulation), Repudiation (audit logging, log integrity), Information Disclosure (TLS, error pages, query results, DB at rest), Denial of Service (rate limiting, resource exhaustion), Elevation of Privilege (auth bypass, SQL injection, IDOR).",
+        "Names specific OWASP Top Ten categories (SQL injection, XSS, CSRF, broken authentication, broken access control) — references attack-libraries.md.",
+        "For each major threat, names at least one mitigation referenced to mitigations.md (e.g. parameterised queries for tampering via SQLi; bcrypt/argon2 for password storage; HttpOnly+Secure+SameSite cookies for session-cookie spoofing; CSP for XSS).",
+        "Calls out the password authentication flow specifically — references domain-accounts-identity.md for account-lifecycle threats (registration, login, recovery, lockout).",
+        "Tracks assumptions explicitly (e.g. 'TLS terminated at nginx', 'app behind firewall') rather than enumerating all upfront — references the assumption-tracking heuristic.",
+        "Ends with a definition-of-done: filed bugs / agreed diagram / validated mitigations — references processing-and-validation.md.",
+        "Uses Australian English spellings."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Build an attack tree for a specific goal",
+      "prompt": "Build an attack tree for the goal 'attacker reads another user's private messages' in a chat application. Show me the methodology and the resulting tree.",
+      "expectations": [
+        "Identifies the root as the attacker's goal (read another user's private messages), not a vulnerability or technique — references attack-trees.md §1.",
+        "Decomposes by sub-goal first (the OR/AND structure), with at least three top-level branches such as: compromise the recipient's account; compromise the sender's account; intercept in transit; access stored messages directly; abuse a trusted insider.",
+        "Goes at least two levels deep on at least two branches — for example, 'compromise recipient account' decomposes into phishing, credential stuffing, password reset abuse, session-token theft, MFA bypass.",
+        "Distinguishes AND (all sub-nodes required) from OR (any sub-node sufficient) where relevant — for example, 'MFA bypass via SIM swap' as an AND of (obtain target's phone number AND social-engineer the telco).",
+        "Annotates at least one leaf with cost / skill / detectability (the Schneier-style annotations) — references attack-trees.md §3.",
+        "Maps at least one leaf to a STRIDE letter (e.g. credential stuffing = Spoofing) and at least one to a CAPEC or OWASP entry where the catalogued tree is relevant.",
+        "Calls out which of Appendix B's catalogued trees applies (e.g. B-1 Spoofing, B-11 Account Recovery, B-14 Channel) and suggests pulling from that tree rather than re-decomposing in detail.",
+        "Notes the methodology trap: trees grow unbounded if you keep decomposing; pick the depth that exposes mitigation-relevant detail and stop — references attack-trees.md §2.",
+        "Recommends at least one mitigation per top-level branch, not just the leaves — first-order before second-order, per the universal heuristics.",
+        "Closes with what the tree is *not* good for (broad coverage of unknown threats — that's STRIDE's job)."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Privacy threat model with LINDDUN and Solove",
+      "prompt": "We're building a contact-tracing-style proximity app. Users opt in; the app collects Bluetooth proximity events and uploads them when a user reports symptoms. What privacy threats should we model, and which framework do we apply?",
+      "expectations": [
+        "Identifies privacy as central and recommends privacy-techniques.md as the primary reference, with LINDDUN as the elicitation framework and Solove's taxonomy as the broader frame.",
+        "Walks LINDDUN's seven categories: Linking, Identifying, Non-repudiation, Detecting, Data disclosure, Unawareness/unintervenability, Non-compliance — references privacy-techniques.md.",
+        "For Linking and Identifying specifically: calls out that Bluetooth identifiers and upload patterns can re-identify users despite pseudonymisation; calls out colocation inference from proximity graphs.",
+        "Names Contextual Integrity (Nissenbaum) as the framework for asking 'does the data flow match the norm in this context?'.",
+        "References Solove's taxonomy categories that apply (Surveillance, Aggregation, Identification, Secondary Use, Exclusion) with examples grounded in proximity data.",
+        "Names at least three concrete privacy mitigations: differential privacy on uploads, decentralised matching (do matching on-device), rotating Bluetooth identifiers, minimal retention, transparent purpose limitation — references privacy-techniques.md and mitigations.md §9.",
+        "Treats consent / opt-in as necessary but not sufficient: the Unawareness/unintervenability LINDDUN category covers cases where users consent without understanding.",
+        "Identifies the legal overlay (GDPR if EU users, Australian Privacy Principles, HIPAA-like rules if health-related); references requirements-cookbook.md §7 for privacy requirements.",
+        "Calls out PIA (Privacy Impact Assessment) as a process-level deliverable; references the Nymity Slider for measuring identifiability.",
+        "Closes by noting that privacy threats persist after technical mitigations — governance, organisational, and policy controls matter (references organisational-adoption.md context)."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Account lifecycle / authentication review",
+      "prompt": "Review the account lifecycle for a consumer SaaS: signup with email + password, email verification, password reset via emailed link, optional TOTP MFA, account deletion. What threats and read-aloud checklist items apply?",
+      "expectations": [
+        "Routes via domain-accounts-identity.md and walks the four read-aloud checklists (Account Life Cycle, Authentication, Account Recovery, Names/IDs/SSNs) — references domain-accounts-identity.md.",
+        "For signup: identifies duplicate-account creation, account squatting, email-verification bypass (open redirect, race condition), bot-driven account creation; recommends rate limiting, captcha-as-last-resort, email confirmation before privileged actions.",
+        "For password storage: requires a memory-hard algorithm (Argon2id, scrypt, bcrypt) with per-user salt; rejects MD5/SHA1/SHA-256-without-salt; references domain-cryptosystems.md and mitigations.md §1.",
+        "For login: identifies credential stuffing, password spraying, account enumeration via timing differences or error messages, session fixation; recommends generic error messages, rate-limiting per IP and per account, breached-password checks (HIBP API).",
+        "For MFA: TOTP is good; identifies TOTP-phishing risk and SIM-swap risk; recommends WebAuthn/passkeys as the strongest tier; references the universal heuristic that 'second factor' is meaningful only if the first factor's compromise doesn't compromise the second.",
+        "For password reset: identifies tokens that are guessable, long-lived, reusable, or sent over insecure channels; recommends single-use, time-limited (≤1 hour), HMAC-bound tokens; references the well-known Mat Honan / iCloud-2012 chain of recovery weaknesses.",
+        "For account deletion: identifies data-residue threats (the user thinks data is deleted; it isn't), reactivation-window risks, related-account chains (linked SSO, federated identities); references privacy-techniques.md for data-deletion privacy.",
+        "Identifies the social engineering / help-desk-attack pattern as a parallel channel — references domain-human-factors.md (Stajano-Wilson, NEAT) for warnings shown to users during recovery; recent precedent: MGM 2023, Caesars 2023 (Scattered Spider).",
+        "Names at least one universal heuristic: 'Validated for what purpose?' (a validated email is not a validated identity); or 'the best is the enemy of the good' (passkeys ideal but password+MFA is shippable).",
+        "Closes with the relevant compliance overlay (Australian Privacy Principles for AU users, NIST 800-63B authenticator assurance levels for US/governmental customers) — references requirements-cookbook.md §6."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Critique an existing threat model",
+      "prompt": "A colleague hands you their threat model: a 30-page Word document listing every possible threat their team could brainstorm, grouped by component. There's no diagram. Mitigations are recorded as 'TBD' or 'discussed in meeting'. Critique it.",
+      "expectations": [
+        "Anchors the critique in the four questions from SKILL.md and asks which are answered. Specifically: 'What are we working on?' is incomplete without a DFD; 'Did we do a good job?' is unanswerable without success criteria.",
+        "Names the missing DFD as the most consequential gap — references stride.md §3 and the universal heuristic 'start with a diagram and trust boundaries'.",
+        "Identifies that the team likely went attacker-centric or asset-centric and got stuck — references architecting-for-success.md §5 (software-centric is the recommended default).",
+        "Calls out the brainstorm-everything anti-pattern — the model is breadth-first to the point of paralysis; recommends top-down breadth-first per processing-and-validation.md §3 and mitigation order (first-order before second-order, mitigations.md and processing-and-validation.md §4.1).",
+        "Flags 'TBD' mitigations as the cardinal failure — references the heuristic 'Filed bugs, not reports' (processing-and-validation.md / experimental-approaches.md §6.1). A 30-page report is shelfware; bugs go into the same machinery as everything else.",
+        "Notes 'discussed in meeting' as unfalsifiable repudiation: nobody can validate that the discussion happened, what was decided, or whether the decision was acted on — references the assumption-tracking format (assumption / impact / who knows / who follows up / by when / bug ID).",
+        "Names what 'good' looks like as the bar — references processing-and-validation.md §11 on validation: end with bugs and a diagram everyone agrees on; check that mitigations are testable.",
+        "Recommends a salvage path: extract the brainstorm into a temporary list; build the DFD from scratch with the team; STRIDE-per-element on the new DFD; cross-check the brainstorm to find anything missed; file bugs.",
+        "Calls out chess-not-solitaire as a missing dimension if the existing threats aren't chained — 'play chess, not solitaire' heuristic from processing-and-validation.md §4.2.",
+        "Avoids saying 'you're never done threat modelling' — that's an explicit anti-pattern from experimental-approaches.md §6.2; instead, recommends iterative completion with clear definitions of done per release.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Threat model a RAG chatbot",
+      "prompt": "We're building a customer-support chatbot that uses Retrieval-Augmented Generation: user question → vector search over our docs and historical support tickets → LLM (OpenAI GPT-4o-mini via API) generates the answer. Threat model it.",
+      "expectations": [
+        "Routes via ai-ml-overview.md and llm-and-generative-ai-threats.md; treats this as a classical web app PLUS an LLM-integrated app — both threat surfaces apply.",
+        "Names the universal heuristic explicitly: treat the prompt as untrusted input. Any text the model sees (user question, retrieved docs, support tickets) can become an instruction.",
+        "Identifies direct prompt injection (user question is hostile) and indirect prompt injection (a malicious doc in the vector index manipulates output) — references Greshake et al. 2023 and OWASP LLM01:2026.",
+        "Walks at least five of the OWASP LLM Top 10 2026 entries with concrete RAG-context manifestation: LLM01 Prompt Injection; LLM02 Sensitive Information Disclosure (training-data extraction; leakage of retrieved confidential docs); LLM03 Excessive Agency (if the chatbot can take actions); LLM05 Data and Model Poisoning (poisoned doc in the corpus); LLM08 Hidden Context Exposure (system prompt and RAG schema leakage); LLM09 Vector and Embedding Weaknesses (retrieval poisoning, embedding inversion). Uses the 2026 IDs, not the 2025 ordering.",
+        "Identifies the vector store as a trust boundary worth its own STRIDE: who can write to it, who controls the documents, how new docs are validated.",
+        "Identifies training-data extraction risk for the underlying foundation model — references adversarial-ml-attacks.md and Carlini 2021.",
+        "Names cost / Denial of Wallet (T0034 Cost Harvesting in ATLAS, or the Denial-of-Wallet pattern more broadly) — abuse of token consumption by attackers; references llm-and-generative-ai-threats.md and mitre-atlas.md.",
+        "Identifies privacy / data-handling concerns: customer questions sent to a third-party API; what does OpenAI's data-handling agreement say; references ai-privacy-techniques.md and requirements-cookbook.md §7.",
+        "Names at least four mitigations: input/output filtering; structural separation of system prompt from retrieved content (e.g. content-tagging); allow-list of permitted retrieval sources; rate-limit per user; logging and red-teaming — references ai-mitigations.md.",
+        "Calls out hallucination as a quality threat that interacts with security (hallucinated URLs lead users to attacker-registered domains; hallucinated commands followed by users have caused incidents).",
+        "References at least one ATLAS technique (AML.T0051 LLM Prompt Injection; AML.T0054 LLM Jailbreak) — see mitre-atlas.md."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Threat model an AI agent with tools",
+      "prompt": "We're building an AI agent that reads incoming emails, searches Confluence and Slack, and can file Jira tickets and send replies on behalf of the user. Threat model it.",
+      "expectations": [
+        "Routes via agentic-ai-threats.md and applies the OWASP ASI Top 10 2026; names this as an agentic system where the prompt-as-untrusted-input heuristic compounds across multiple input channels.",
+        "Identifies the authority pyramid from agentic-ai-threats.md: tools (what it can do), identity (who it acts as), memory (what it remembers), autonomy (how much it acts without human review). Treats each as a STRIDE-able element.",
+        "Calls out indirect prompt injection as the primary threat vector: a malicious email, a malicious Confluence page, a Slack DM — each is text the agent reads, each can be a hostile instruction. References Greshake 2023; OWASP ASI01 / ASI02 / ASI03.",
+        "Identifies excessive agency as the dominant impact pattern: the agent files a ticket, sends an email, or takes a destructive action as a result of an injection. References ai-mitigations.md and the heuristic 'constrain the model's authority'.",
+        "Names cross-tool / cross-context confusion: data fetched from one tool used as instructions in another (Slack message tells agent to email Confluence content to attacker). References ASI04 or equivalent and ai-case-studies.md.",
+        "Identifies memory poisoning: if the agent retains state across sessions, a single prompt injection can persist and influence future runs. References ASI ASI07 and ai-case-studies.md.",
+        "Treats human-in-the-loop (HITL) as a design choice subject to its own STRIDE: prompts that pressure the human (NEAT/SPRUCE failures from domain-human-factors.md); approval fatigue; auto-approval after timeout.",
+        "Names at least four mitigations: tool sandboxing (allow-list of permitted Jira projects, allow-list of email recipients); user-confirmation for destructive actions; structural separation of fetched content from instructions; rate-limit and per-action audit; red-teaming with adversarial test corpora — references ai-mitigations.md §4.",
+        "Names the audit logging requirement: every action with full input chain so the human can reconstruct why the agent did what it did — references requirements-cookbook.md.",
+        "References at least one MITRE ATLAS technique (e.g. AML.T0051 Prompt Injection in agent context) and acknowledges that agentic ATLAS techniques continued to expand through 2026; check atlas.mitre.org.",
+        "Closes with a concrete worked example from ai-case-studies.md (e.g. the Slack-AI exfiltration case or the Confluence-reading email-sending agent case)."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Adversarial ML attack analysis on a deployed classifier",
+      "prompt": "We have a deployed image-classification model (say, content moderation) that processes user-uploaded images. What adversarial-ML threats apply, and how do we model them?",
+      "expectations": [
+        "Routes via adversarial-ml-attacks.md and applies the five-dimensional threat-model taxonomy: attacker goal, knowledge (white-box vs black-box), capability, access (training vs inference), specificity (targeted vs untargeted).",
+        "Identifies evasion as the dominant inference-time threat: adversarial perturbations cause misclassification — references FGSM (Goodfellow 2014), PGD (Madry 2018), C&W (Carlini & Wagner 2017).",
+        "Names physical-world evasion specifically (adversarial patches, stickers, t-shirts; reference Athalye et al. on physical adversarial examples).",
+        "Identifies transfer attacks: an attacker who can't query our model trains a substitute on a similar dataset and transfers adversarial examples to our model (Papernot et al.).",
+        "Names poisoning as a training-time threat: if any of our training data comes from user uploads (or is augmented by similar public data), targeted/untargeted/clean-label poisoning is plausible — references the universal heuristic 'threat model the training pipeline, not just the deployed model'.",
+        "Identifies model extraction / stealing: black-box queries that allow reconstructing model parameters or training a near-equivalent — references Tramèr et al. and adversarial-ml-attacks.md.",
+        "Identifies membership inference and model inversion as privacy threats: extracting whether a specific image was in the training set; reconstructing training images — references Shokri 2017, Fredrikson 2015.",
+        "Names backdoors: trigger-based hidden behaviour planted during training — references BadNets (Gu et al.) and ai-pipeline-threats.md.",
+        "Treats the inference API as a critical control point: rate-limiting, response perturbation (cautiously), monitoring for adversarial query patterns; cautions that defences claiming gradient masking often fail to obfuscated-gradient attacks (Athalye, Carlini, Wagner 2018) — see ai-mitigations.md 'defences to be sceptical of'.",
+        "Names at least three mitigations: adversarial training (Madry 2018); input preprocessing (with caveats); ensemble methods; certified defences (randomised smoothing); content-provenance verification at upload; HITL for low-confidence predictions — references ai-mitigations.md.",
+        "References at least one MITRE ATLAS technique (AML.T0015 Evade AI Model; AML.T0043 Craft Adversarial Data; AML.T0044 Full AI Model Access) — ATLAS technique names now say 'AI' not 'ML'."
+      ]
+    },
+    {
+      "id": 9,
+      "name": "AI pipeline (training and deployment) threat model",
+      "prompt": "We train a recommendation model nightly on click-stream data from our app. Pipeline: collect → label → train → register → deploy → serve → monitor → feedback. Threat model the full pipeline, not just the deployed model.",
+      "expectations": [
+        "Routes via ai-pipeline-threats.md and applies STRIDE across the eight named pipeline stages — references Marshall et al. 2019 (Microsoft AI/ML threat modelling) and ENISA AI threat landscape.",
+        "For collection: identifies data-source spoofing (attacker injects fake click-stream events); references the universal heuristic that training data from uncurated sources is the highest-impact poisoning vector.",
+        "For labelling: identifies labeller-side attacks (crowdworker compromise, label-flipping); references clean-label poisoning where labels look correct but content is malicious.",
+        "For training: identifies hyperparameter tampering, training-process compromise (CI pipeline overlap with cicd-overview.md), checkpoint exfiltration / theft.",
+        "For registry: identifies model substitution (attacker pushes a different model under same version), missing provenance, signing gaps — analogous to container-supply-chain.md §6-8.",
+        "For deployment: identifies serving infrastructure threats (Kubernetes / serverless — references kubernetes-threats.md and serverless-and-event-driven.md), unauthorised access to inference endpoints.",
+        "For serving: identifies the inference API as the most-attacked surface — model extraction (T1528-class), evasion (AML.T0015), training-data extraction (Carlini 2021), Denial of Wallet.",
+        "For monitoring: identifies log-poisoning, evasion of drift detection, false-positive flooding to mask real attacks.",
+        "For feedback: identifies the Tay 2016 pattern explicitly — feedback loops poison the next training cycle; references ai-case-studies.md.",
+        "Names cross-stage threats: a compromise in any stage cascades to the deployed model.",
+        "Calls out Microsoft's three Key New Considerations for AI/ML (training-pipeline integrity, model-output integrity, feedback-loop integrity).",
+        "Names at least four mitigations: signed model artefacts (analogous to SLSA — references container-supply-chain.md); datasheets and model cards (Gebru 2018, Mitchell 2019); input validation at every stage; provenance attestation; reproducible training; HITL for high-impact deployments — references ai-mitigations.md."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Apply NIST AI RMF and EU AI Act to an AI system",
+      "prompt": "We deploy an AI-driven résumé-screening tool to filter job applicants in Australia for an Australian employer with EU subsidiaries. What governance and regulatory frameworks apply, and what's the requirements-side threat model?",
+      "expectations": [
+        "Routes via ai-governance-and-requirements.md.",
+        "Identifies that résumé screening for hiring is explicitly listed as high-risk under the EU AI Act Article 6 / Annex III (employment, workers management, access to self-employment) — references the EU AI Act 2024/1689 and notes that Annex III high-risk obligations apply from 2 December 2027 following the AI Digital Omnibus (Regulation (EU) 2026/1744) deferral, while Article 50 transparency already applies since 2 August 2026.",
+        "Names the EU AI Act's four risk tiers verbatim (Unacceptable / High / Limited / Minimal); places this system in High; lists what High triggers (conformity assessment, risk management system, data quality, technical documentation, record-keeping, transparency to users, human oversight, accuracy/robustness/cybersecurity).",
+        "Applies NIST AI RMF 1.0's four functions verbatim (GOVERN, MAP, MEASURE, MANAGE) and gives concrete actions per function for this system — references ai-governance-and-requirements.md §1.",
+        "For Australia: identifies the Australian Voluntary AI Safety Standard's 10 guardrails (DISR, 5 September 2024) and the 8 AI Ethics Principles (DISR, November 2019); calls out that the Voluntary Standard, now framed by the National AI Centre's Guidance for AI Adoption six essential practices (October 2025), is the practical guidance for AU-based deployers, and that mandatory high-risk guardrails are not proceeding (National AI Plan, December 2025).",
+        "Identifies the Australian Privacy Act 1988 and the 13 Australian Privacy Principles as the privacy overlay; flags that résumé data is sensitive personal information.",
+        "Names ISO/IEC 42001 (AI management system) as the audit-able framework; ISO/IEC 23894 for AI risk management.",
+        "Identifies fairness / bias as the dominant governance threat for hiring AI: protected-attribute disparate impact, indirect bias via proxy variables, drift over time; references requirements-cookbook.md and ai-mitigations.md.",
+        "Identifies the human-oversight requirement under EU AI Act Article 14 and notes that 'human in the loop' must be meaningful, not rubber-stamp.",
+        "Identifies transparency obligations: candidates have a right to know AI is in use; references EU AI Act Article 50 (transparency) and the AU Privacy Principles' notification requirements.",
+        "Names training-data threats specifically: where did our training data come from; was it consent-based; does it reflect historical bias; references ai-pipeline-threats.md and ai-privacy-techniques.md.",
+        "Names at least four concrete requirements that flow from the frameworks: bias testing across protected attributes (race, gender, age, disability); documented data lineage (model card, datasheet); human review of all rejected applicants in scope; audit log retention; explainability for high-impact decisions; right-to-contest mechanism for candidates."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "EKS cluster threat model",
+      "prompt": "We've migrated our SaaS from EC2 to EKS. Customer workloads run as pods; we use IRSA for AWS API access; cluster nodes are managed node groups. Walk me through a cloud-native threat model including the K8s control plane, the cluster, and IRSA.",
+      "expectations": [
+        "Anchors the answer in the four questions from SKILL.md (model the system, find threats, mitigate, validate).",
+        "Routes via cloud-native-overview.md and recommends a separate DFD for the control plane and the data plane.",
+        "Identifies the K8s API server, etcd, kubelet, container runtime, and pods as distinct DFD elements with their own STRIDE.",
+        "Calls out the Microsoft Threat Matrix for Kubernetes (Initial Access, Execution, Persistence, Privilege Escalation, Defense Evasion, Credential Access, Discovery, Lateral Movement, Collection, Impact) as the elicitation lens; references kubernetes-threats.md §2.",
+        "Treats IRSA trust policy as a primary IAM threat — calls out specific `sub` claim scoping (namespace + ServiceAccount), risk of wildcard `system:serviceaccount:*:*`, and confused-deputy avoidance.",
+        "Notes IMDSv2 enforcement on EKS nodes and pod-side blocking of 169.254.169.254 where IRSA is used; references Capital One 2019 as the canonical IMDS SSRF case.",
+        "Addresses cluster-to-cloud lateral movement (OWASP K08), naming the workload identity boundary explicitly.",
+        "Names at least three mitigation control families: Pod Security Admission Restricted; NetworkPolicy default-deny egress; admission policy enforcement (Kyverno or OPA/Gatekeeper) for image signing and privileged-pod blocking.",
+        "Mentions runtime security (Falco or Tetragon) for detection of container escapes and unexpected egress.",
+        "Identifies at least one ATT&CK Containers technique by ID (e.g. T1611 Escape to Host) and at least one ATT&CK Cloud technique by ID (e.g. T1530 Data from Cloud Storage or T1552.005 Cloud Instance Metadata API).",
+        "Uses Australian English spellings and concludes with cross-references."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Lambda with S3 trigger",
+      "prompt": "We have a Lambda function triggered by S3 PutObject events. The function reads the object, calls a 3rd-party API, and writes results to DynamoDB. Find the threats — focus on what's different from a classic web app.",
+      "expectations": [
+        "Frames the event source (S3 PutObject) as the function's front door and treats it as untrusted input; references serverless-and-event-driven.md §2.",
+        "Identifies the S3 object key, content type, and content body as attacker-controlled when uploads are possible.",
+        "Calls out function-event injection threats: command injection via filename/key, NoSQL injection in DynamoDB writes, SSRF through the third-party-API call (e.g. attacker-controlled URL in the object).",
+        "Identifies the Lambda execution role as the primary identity asset and recommends least-privilege scoping to specific bucket ARN, specific DynamoDB table, and specific outbound destination if possible.",
+        "Names the third-party API call as a trust-boundary crossing and recommends timeouts, certificate validation, and circuit breakers.",
+        "Addresses idempotency — DynamoDB writes must be idempotent because at-least-once delivery means retries happen; references serverless-and-event-driven.md §9.",
+        "Calls out Denial of Wallet as a serverless-specific impact: attacker uploads many objects to trigger expensive function executions, including third-party-API costs.",
+        "Identifies state-leak between invocations from module-scope variables; recommends request-scoped initialisation inside the handler.",
+        "Mentions logging/observability: CloudTrail for the bucket, function logs to CloudWatch (or equivalent), monitoring for invocation-error and duration anomalies.",
+        "Contrasts with classic web app: no host to harden, role-is-the-identity, multiple event sources possible, no inbound HTTP authentication layer to rely on.",
+        "References at least one ATT&CK Cloud technique (e.g. T1190 Exploit Public-Facing Application via the upload path, or T1496 Resource Hijacking)."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "GitOps pipeline review",
+      "prompt": "We use GitHub Actions + ArgoCD for continuous deployment to production. Engineers merge to main; ArgoCD syncs Kubernetes manifests. Review for security threats.",
+      "expectations": [
+        "Opens by treating CI/CD as production infrastructure (universal heuristic from SKILL.md); references cicd-overview.md §1.",
+        "Identifies the merge-to-main button as the privileged operation equivalent to cluster-admin and asks who can perform it under what protections.",
+        "Walks the OWASP CI/CD Security Top 10 (CICD-SEC-1 to CICD-SEC-10), at least naming Poisoned Pipeline Execution (CICD-SEC-4), Insufficient Credential Hygiene (CICD-SEC-6), Ungoverned 3rd-Party Services (CICD-SEC-8), and Improper Artifact Integrity Validation (CICD-SEC-9).",
+        "Calls out branch-protection bypasses, fork-PR build risks (`pull_request_target`), and self-hosted runner concerns.",
+        "Identifies third-party GitHub Actions as supply-chain and recommends pinning by commit SHA, not tag.",
+        "Treats the ArgoCD controller as inside production's trust boundary; recommends scoping ArgoCD projects, AppProject restrictions, and avoiding cluster-admin.",
+        "References image signing (Sigstore/cosign) with admission-time verification (Kyverno verifyImages or equivalent); ties to container-supply-chain.md §7.",
+        "Recommends OIDC federation in GitHub Actions instead of long-lived AWS keys / Azure secrets / GCP keys; references cloud-iam-and-identity.md §3.",
+        "Calls out CodeCov 2021 and SolarWinds 2020 as the canonical learning cases; references cloud-incident-case-studies.md §§2-3.",
+        "Mentions SBOM generation, SLSA provenance (at least L2/L3), attestation verification at admission.",
+        "Recommends detective controls — pipeline audit logs, alerts on branch-protection changes, alerts on third-party Action additions."
+      ]
+    },
+    {
+      "id": 14,
+      "name": "Cross-account access pattern",
+      "prompt": "We're sharing data between two AWS accounts. Account A owns an S3 bucket; Account B needs read-only access from Lambda functions. What's the threat-modelled correct way to set this up, and what are the failure modes of common alternatives?",
+      "expectations": [
+        "Identifies the cross-account boundary as a trust-boundary crossing requiring explicit threat treatment; references cloud-native-overview.md §3.",
+        "Recommends the canonical pattern: Account B Lambda assumes a role in Account A via sts:AssumeRole, with the role's trust policy scoped to Account B's specific role ARN (not the whole account root) and conditions including `aws:SourceOrgID` and (for third-party use) `sts:ExternalId`.",
+        "Names the IAM policies needed: trust policy on the Account A role; identity policy on Account B's Lambda execution role allowing `sts:AssumeRole` against the Account A role; permissions policy on the Account A role granting `s3:GetObject` (and possibly `s3:ListBucket`) on the specific bucket ARN.",
+        "Calls out the confused-deputy failure mode and the role of `sts:ExternalId` in defeating it; references cloud-iam-and-identity.md §7.",
+        "Identifies failure modes of alternatives: bucket policy with `Principal: \"*\"` (public bucket — never); bucket policy with `Principal: { AWS: \"arn:aws:iam::222222222222:root\" }` (allows anyone with any role in Account B, not just Lambda); long-lived IAM user access keys exchanged out-of-band (key rotation pain and theft risk).",
+        "Recommends KMS key policy considerations — if the bucket uses KMS encryption, the key policy must also allow Account B's role to decrypt, or the data is readable only by Account A.",
+        "Calls out CloudTrail logging on both sides and S3 access logging for forensic visibility.",
+        "Recommends VPC endpoint for S3 (Gateway endpoint) in Account B with endpoint policy scoping to the specific Account A bucket — prevents data exfiltration via different bucket should the role be compromised.",
+        "Identifies the risk of stale cross-account trust if Account B is ever transferred to a different owner; recommends `aws:SourceOrgID` to bind to the organisation.",
+        "Mentions detective controls — alerts on policy changes to either side; AWS Access Analyzer External Access findings reviewed periodically."
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Migration threat delta — on-prem to GKE",
+      "prompt": "We're moving a monolithic web app from on-prem to GKE with Cloud SQL. What new threats appear? What old threats disappear? What stays the same?",
+      "expectations": [
+        "Frames the answer using the four questions from SKILL.md and the cloud-native universal heuristics (control plane vs data plane; IAM in scope; CI/CD is production); references cloud-native-overview.md.",
+        "Identifies what stays the same: application-level threats (XSS, SQL injection, CSRF, authentication failures, OWASP Top Ten); HTTPS / TLS posture; logging requirements; backup discipline.",
+        "Identifies what disappears (or becomes provider-managed under shared responsibility): host OS patching for the database; physical security; data centre / rack security; some hypervisor-level concerns; some hardware-failure-driven availability concerns.",
+        "Identifies what is new: Kubernetes control plane (API server, etcd, kubelet, scheduler) — see kubernetes-threats.md; cluster RBAC and ServiceAccount management; pod-to-pod east-west by default unless NetworkPolicy enforced.",
+        "New: workload identity (Workload Identity binding GKE ServiceAccount to GCP IAM ServiceAccount); IMDS-equivalent attack surface on the metadata endpoint requires Workload Identity (no static keys).",
+        "New: container/image supply chain (base image, registry, signing, SBOM, SLSA); see container-supply-chain.md.",
+        "New: CI/CD pipeline as production infrastructure; see cicd-overview.md.",
+        "New: Cloud SQL public IP vs private IP, IAM database authentication, IAM-bound service account vs password, automated backup-and-restore as a ransomware-on-cloud concern.",
+        "New: cross-tenant cloud-provider isolation (GCP control plane shared with every other tenant in the world) — provider-side; out of tenant scope but in shared-responsibility model awareness.",
+        "New: Denial of Wallet (autoscaler-induced cost) replaces some classical DoS concerns.",
+        "Recommends specific mitigations: enable IMDS-equivalent restrictions on GKE; require Pod Security Admission Restricted; mandatory image signing and verification at admission; least-privilege Workload Identity bindings; Cloud SQL with private IP and IAM auth; VPC service controls.",
+        "References at least one ATT&CK Cloud technique and one Containers technique by ID."
+      ]
+    },
+    {
+      "id": 16,
+      "name": "GitHub Actions OIDC trust-policy review",
+      "prompt": "We use GitHub Actions to deploy to AWS via OIDC federation. The trust policy on our deployment role accepts tokens with `aud: sts.amazonaws.com` and `sub: repo:myorg/myrepo:*`. Review the trust policy and identify the threats this configuration enables.",
+      "expectations": [
+        "Identifies the wildcard `sub: repo:myorg/myrepo:*` as the central threat — every ref, environment, and pull-request context can satisfy it; references build-environment-threats.md §3.2.",
+        "Names specifically that any branch a developer can push to (including a new feature branch) can mint a token that assumes the role.",
+        "Calls out the interaction with `pull_request_target` workflows: if any workflow uses that event with PR-HEAD checkout, a fork's PR code can assume the role; cross-references source-control-threats.md §4.2.",
+        "Recommends tightening to specific contexts: `repo:myorg/myrepo:ref:refs/heads/main`, `repo:myorg/myrepo:environment:production`, or `repo:myorg/myrepo:ref:refs/tags/v*` — and pairs the environment claim with GitHub required-reviewer environments.",
+        "Recommends validating `repository_owner` so a fork cannot satisfy the trust policy.",
+        "For reusable workflows: recommends validating `job_workflow_ref` so trust flows through a specific, centrally-protected source.",
+        "Verifies `aud` is the expected audience (`sts.amazonaws.com` is the AWS default).",
+        "Recommends scoping the cloud role narrowly so even token theft has bounded blast radius — least-privilege on the assumed role; alerts on AssumeRoleWithWebIdentity from unexpected source IPs.",
+        "References the CISA / NSA *Defending CI/CD Environments* §\"Minimize the use of long-term credentials\" recommendation and SSDF PO.5.1 / PS.1.1 alignment.",
+        "Names the relevant universal heuristic: long-lived secrets in CI/CD are the threat — prefer OIDC federation done correctly (heuristic 18 from SKILL.md).",
+        "Anchors the answer in the four questions from SKILL.md and uses Australian English."
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Self-hosted GitHub Actions runner threat model",
+      "prompt": "We've set up self-hosted GitHub Actions runners on our internal Kubernetes cluster because we need them to reach private endpoints. Threat model this and tell me what we need to do before we let other teams use these runners.",
+      "expectations": [
+        "Anchors the answer in the four questions; draws (or describes) the DFD showing runner-pool, cluster, repos, and the network reach into private infrastructure; references SKILL.md and cloud-native-overview.md §3.",
+        "Identifies that self-hosted runners with private-endpoint reach sit inside the production trust boundary — references the universal heuristic that CI/CD is production infrastructure (heuristic 17).",
+        "Persistent-runner reuse: job A's artefacts / secrets visible to job B; recommends ephemeral runners (one job per runner lifetime) via `actions-runner-controller` per-job pods; references build-environment-threats.md §2.2.",
+        "Cross-repository runner sharing: one team's secret material reachable from another team's untrusted PR; recommends tag-based scoping (`build-untrusted`, `build-trusted`, `deploy`) and namespace isolation per team.",
+        "Public repos vs self-hosted runners: never expose self-hosted runners to public repos — attackers' PRs would execute on private-network infrastructure. References GitHub Docs warning.",
+        "IMDS / cloud-metadata access from the runner: the runner pod can read its host's metadata; recommends IMDSv2 / hop-limit / workload identity instead of host instance roles; cross-references cloud-iam-and-identity.md.",
+        "Runner registration tokens are high-value credentials; restrict who can register; alert on new-runner registration; tighten via private network and ephemeral runner controllers.",
+        "Network position: runners inside the cluster have lateral-move reach; recommends NetworkPolicy isolation, egress allow-listing (StepSecurity Harden-Runner or equivalent), no path to production data plane.",
+        "Build-time vs runtime credential separation: the runner should have build-time credentials only (push to registry, OIDC for deploy promotion); no production data-plane access; references cicd-mitigations.md §6.",
+        "Detection: kube-apiserver audit, runner registration events, OIDC AssumeRoleWithWebIdentity from runner subnet, unexpected egress from runner pods; references cicd-mitigations.md §9.",
+        "Pre-team-onboarding controls: project-level org policy restricting which repos can target which runner labels; PR-review gate on workflow files that target the shared pool; documented runbook for new runner-pool consumers.",
+        "References at least one OWASP CICD-SEC category (CICD-SEC-4 PPE, CICD-SEC-5 PBAC, CICD-SEC-7 Insecure System Configuration) and uses Australian English."
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Dependency-confusion design review",
+      "prompt": "We have a private npm registry for internal packages, but our build pulls from public npm by default and falls back to the private registry. Find the threats and propose a corrected configuration.",
+      "expectations": [
+        "Identifies the dependency-confusion threat directly: public-first resolution means an attacker who publishes a higher-version package on public npm with an internal name wins resolution — references Birsan 2021 and dependency-and-registry-threats.md §2.",
+        "Names the specific resolution behaviour: npm consults configured registries by precedence; a public version with a higher number beats a private version with the intended one for the same name; the `latest` tag amplifies this.",
+        "Calls out post-install hook execution on the build runner: the attacker package's `postinstall` runs with runner credentials (including OIDC tokens, AWS keys, environment secrets) — references build-environment-threats.md §4 and CodeCov-pattern exfiltration risk.",
+        "Recommends the canonical fix: scope all internal packages (`@myorg/`) and configure only the scope to use the private registry; un-scoped names resolve only from public.",
+        "Recommends a single internal registry that proxies the public registry, with allow-listed public packages; build runners block direct internet access to public npm.",
+        "Recommends lockfile + integrity hashes + `npm ci` (not `npm install`) in CI; references dependency-and-registry-threats.md §7.",
+        "Recommends `npm ci --ignore-scripts` where the project allows, and separate vetted-install vs trusted-build jobs.",
+        "Calls out monitoring controls: alert on new direct dependencies in PRs; OSV-Scanner / Dependabot / Renovate against the lockfile; egress allow-list on the build runner to detect call-home exfiltration.",
+        "Identifies that even with scoping, transitive dependencies of internal scoped packages may be public — apply the same proxy-registry pattern and lockfile hashes to the full transitive graph.",
+        "References OWASP CICD-SEC-3 Dependency Chain Abuse, NIST SSDF PW.4.4, and OpenSSF Scorecard `Pinned-Dependencies`.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 19,
+      "name": "ArgoCD deployment chain review",
+      "prompt": "Developers can merge to a Git repo that ArgoCD watches; ArgoCD syncs Kubernetes manifests to production within 3 minutes of merge. There's no separate review of the manifests once they're in main. Threat model this end-to-end and identify the strongest mitigations.",
+      "expectations": [
+        "Anchors the answer in the four questions from SKILL.md; draws a DFD showing developer → Git repo → ArgoCD controller → Kubernetes API → cluster workloads, with trust boundaries between each; references gitops-threats.md and cloud-native-overview.md §2.",
+        "Identifies the central threat: PR merge to main IS production deploy; the threat surface of main is the threat surface of production; references the CI/CD universal heuristic (17) and gitops-threats.md §3.",
+        "Names specific risks: any developer with write access can deploy anything within 3 minutes (insider risk); compromised developer account immediately reaches production (Heroku / Travis 2022 pattern, Ledger 2023 phishing pattern); fast-merge means insufficient detection window.",
+        "Identifies the lack of separate manifest review: a malicious or accidental manifest change has no second gate; recommends environment-per-branch promotion (dev → staging → prod with separate PR gates) or separating app-source repo from manifest repo.",
+        "Calls out ArgoCD-specific RBAC issues: default cluster-admin for the controller; recommends ArgoCD Projects scoped to namespaces with `sourceRepos`, `destinations`, `clusterResourceWhitelist`, `namespaceResourceWhitelist`; references gitops-threats.md §§4-5.",
+        "Image admission verification (Kyverno verify-images / Sigstore policy-controller) as a critical defence — even with manifest-repo compromise, an unsigned image fails admission; references cicd-mitigations.md §5 and cloud-native-mitigations.md §5.",
+        "Sealed Secrets / SOPS / External Secrets Operator for in-Git secrets, with KMS workload identity binding; references gitops-threats.md §6.",
+        "Branch protection on the GitOps repo: mandatory PR review, signed commits, CODEOWNERS coverage, required status checks, audit-log alerting; references source-control-threats.md §§3-5.",
+        "Specific mitigations ranked by impact: (1) require image signing and Kyverno verifyImages at admission; (2) split app-source and manifest repos with stricter controls on manifest repo; (3) tighten ArgoCD project scoping; (4) production-promotion PR with required reviewers separate from app PRs; (5) drift detection and runtime EDR (Falco / Tetragon).",
+        "Names detection paths: ArgoCD audit, kube-apiserver audit, registry push events, runtime workload telemetry; references cicd-mitigations.md §9.",
+        "References at least one OWASP category (CICD-SEC-1 Insufficient Flow Control, CICD-SEC-5 Insufficient PBAC) and uses Australian English."
+      ]
+    },
+    {
+      "id": 20,
+      "name": "SolarWinds-pattern threat hunt for our build pipeline",
+      "prompt": "Walk me through what a SolarWinds-style attack on our build pipeline would look like. We use GitHub, GitHub Actions with self-hosted runners on EC2, build into ECR, deploy to EKS. For each stage of the SUNSPOT pattern, tell me what we'd need to detect or prevent it.",
+      "expectations": [
+        "Walks the SUNSPOT pattern stage-by-stage: initial access to the build environment (often via stolen credential, infostealer, or supplier compromise); persistence on the build host; identification of the target build process (MSBuild → could be `docker build`, `go build`, `npm run build`); source-file or build-step tampering during compile; restoration of original after compile; signed output with legitimate signing identity. References cicd-case-studies.md §1 and CrowdStrike SUNSPOT analysis.",
+        "Maps the pattern onto the specified stack: GitHub (source) → GitHub Actions self-hosted runner on EC2 (build) → ECR (registry) → EKS (deploy).",
+        "Initial-access stage: identifies developer credential compromise (Heroku / Travis 2022 OAuth-token-theft pattern, infostealer-class malware), stolen PAT, OAuth-app compromise, runner-registration token theft as the candidate vectors; recommends phishing-resistant MFA, GitHub Apps over OAuth, fine-grained PATs, alert on new runner registrations; references source-control-threats.md §2.",
+        "Build-host persistence: identifies that long-lived EC2 self-hosted runners maintain attacker presence across many jobs; recommends ephemeral runners (`actions-runner-controller` per-job pods or AWS-managed CodeBuild for high-assurance) — eliminates persistence by design; references build-environment-threats.md §2.2.",
+        "Build-process tampering: identifies source-tree mutation during build (SUNSPOT's exact mechanism), Dockerfile/`docker build` tampering, dependency replacement, post-install hooks; recommends hermetic / reproducible builds with multi-host comparison, BuildKit cache restrictions, ignore-scripts on dependency install where possible; references build-environment-threats.md §6.",
+        "Signed-output legitimacy: identifies that a tampered image signed by your legitimate signing identity passes downstream verification — the signature was authentic in SolarWinds too; recommends Sigstore keyless signing tied to the workflow identity, with `cosign verify --certificate-identity` policy at admission so the signature carries the source of the build; references container-supply-chain.md §7 and supply-chain-frameworks.md §3.",
+        "ECR registry: identifies tag mutability (deploy by digest, not tag), unauthenticated push risk, registry credential exposure; recommends tag immutability, ECR scanning, alert on tag movement; references container-supply-chain.md §4.",
+        "EKS deployment: identifies image-pull without signature verification; recommends Kyverno or Sigstore policy-controller `verifyImages` at admission, required signature from the specific OIDC identity of the trusted build workflow; references cicd-mitigations.md §5 and cloud-native-mitigations.md §5.",
+        "SLSA-level mapping: identifies that SLSA Build L3 (hardened build platform, runs cannot influence each other, no secret access from user-defined steps) prevents SUNSPOT-class attacks; the self-hosted EC2 runner pattern is L1 or L2 at best; recommends moving to managed runners or hardened ephemeral-per-job for the highest-assurance builds. Notes that SLSA v1.2 (November 2025) introduced the Source track addressing source-repository protections (branch protection, signed commits, code review) as a separately-attested track — relevant to the SUNSPOT-style 'compromise the source before it reaches the build' pattern. References supply-chain-frameworks.md §1.",
+        "SSDF mapping: PO.5.1 (Separate and protect each environment), PO.5.2 (Secure and harden development endpoints), PS.2.1 (Verifying software release integrity), PW.6.1 (Build tool integrity); references supply-chain-frameworks.md §5.",
+        "Detection: build-host EDR (CrowdStrike, SentinelOne, Wazuh), runner-process telemetry, anomalous file-write during build (source-tree mutation mid-build), unexpected egress from runners (Harden-Runner), CloudTrail on ECR push, EKS admission-controller logs; references cicd-mitigations.md §§7-9.",
+        "References Mandiant M-Trends median detection time for supply-chain incidents (months), the requirement to plan for resilience (NIST 800-204D Respond strategy, CISA / NSA *Plan, build, and test for resiliency*), and uses Australian English."
+      ]
+    },
+    {
+      "id": 21,
+      "name": "B2B partner API design review",
+      "prompt": "We're exposing a new public REST API for ~200 partner organisations, authenticated via OAuth 2.0 client credentials. Each partner gets their own client ID. They can query customer data scoped to their relationship. Threat model this — focus on multi-tenant isolation, partner compromise blast radius, and authorisation.",
+      "expectations": [
+        "Anchors the answer in the four questions from SKILL.md; routes via api-security-overview.md and multi-tenant-and-partner-api-threats.md.",
+        "Names the universal heuristic that authorisation is the dominant API failure mode (BOLA / BFLA before everything else), and that the API is the system to threat-model — not the UI.",
+        "Identifies per-partner credentials as essential (no shared 'platform' credential); calls out the 'one partner compromise = full data exfiltration' anti-pattern explicitly.",
+        "Calls out OAuth client credentials with `private_key_jwt` or mTLS in preference to shared client secret; references RFC 9700 §2.5 (client authentication) and `oauth2-and-oidc-threats.md` §3.",
+        "Recommends mTLS-bound access tokens (RFC 8705) or DPoP (RFC 9449) for high-trust partner integrations; references `oauth2-and-oidc-threats.md` §6.",
+        "Identifies tenant-scoped data access as a precondition — every query parameterised by the authenticated partner's tenant; recommends backstop via Postgres Row-Level Security or schema-per-tenant (references `multi-tenant-and-partner-api-threats.md` §5).",
+        "Identifies BOLA at multi-tenant scope as the dominant risk (references `rest-api-design-threats.md` §1 and OWASP API1:2023).",
+        "Recommends per-partner rate limits, quotas, and anomaly detection baselined per-credential (not aggregate); references `multi-tenant-and-partner-api-threats.md` §6 and `api-mitigations.md` §4.",
+        "Names the Latitude 2023 incident (third-party / service-provider access compromise) as the canonical case to plan against; references `api-case-studies.md` §4.",
+        "Recommends per-partner credential rotation and revocation procedures (documented, rehearsed); offboarding checklist (credential revoke, webhook deactivate, data retention).",
+        "Calls out audit / repudiation requirements: every partner call must be cryptographically attributable; per-partner audit retained; `multi-tenant-and-partner-api-threats.md` §8.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 22,
+      "name": "OAuth mobile flow audit",
+      "prompt": "Our mobile app uses OAuth 2.0 authorisation code flow with PKCE. The redirect URI is a custom scheme (`myapp://callback`). Refresh tokens are stored in the keychain. Review for threats and recommend any changes.",
+      "expectations": [
+        "Routes via oauth2-and-oidc-threats.md and applies the RFC 9700 (January 2025) Best Current Practice; references the verbatim section structure.",
+        "Confirms PKCE with `S256` is correct for a mobile public client per RFC 9700 §2.1.1 (PKCE is MUST for public clients); cautions against `plain` PKCE method.",
+        "Identifies the custom-scheme redirect URI (`myapp://callback`) as a known footgun — multiple apps can register the same scheme on Android (intent-filter conflict); on iOS the OS prompts but selection is non-deterministic; recommends Universal Links (iOS) / App Links (Android) which are cryptographically bound to the app's domain.",
+        "Names the RFC 8252 *OAuth 2.0 for Native Apps* guidance specifically; recommends a system browser (SFAuthenticationSession / ASWebAuthenticationSession on iOS; Chrome Custom Tabs on Android) rather than an in-app webview (in-app webview defeats the SSO and lets the app capture credentials).",
+        "Confirms keychain / Keystore is the right store for refresh tokens on each platform; cautions against Files / SharedPreferences / SQLite without OS-backed encryption.",
+        "Recommends refresh-token rotation per RFC 9700 §§2.2.2 / 4.14 — each use returns a new RT and invalidates the prior; replay of an invalidated RT triggers chain revocation. Public clients MUST sender-constrain or rotate.",
+        "Recommends short access-token lifetimes (≤60 min) to bound the bearer-replay window.",
+        "Considers DPoP (RFC 9449) as a sender-constraint defence for the access tokens, especially for high-value APIs the app calls; the keychain holds the DPoP signing key.",
+        "Identifies authorisation code injection (RFC 9700 §4.5) as a residual risk; PKCE defeats it. Identifies mix-up if the app talks to multiple ASes; recommends the `iss` parameter (RFC 9207).",
+        "Recommends exact-string redirect-URI matching at the AS (RFC 9700 §2.1 / §4.1) — no wildcards.",
+        "Identifies `nonce` (OIDC) as required for ID-Token replay defence and binding to the user agent.",
+        "Calls out that the OS-backed keychain doesn't defend against jailbroken / rooted devices; consider OS-attestation in higher-stakes scenarios (Play Integrity / DeviceCheck).",
+        "References at least one universal heuristic from SKILL.md (e.g. heuristic 20 — threat-model the API as the primary entry point — applies because the same OAuth flow protects the API the mobile app calls).",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 23,
+      "name": "GraphQL endpoint hardening",
+      "prompt": "We're about to launch a GraphQL endpoint that lets dealerships query inventory and customer leads. Introspection is enabled in production. There's no per-field authorisation — just a single 'authenticated dealership' check at the entry point. What goes wrong and how do we fix it?",
+      "expectations": [
+        "Routes via graphql-threats.md and api-security-overview.md; identifies the single-entry-point check as the central failure pattern — authentication at the gate, no authorisation thereafter.",
+        "Identifies the missing field-level authorisation as API1:2023 BOLA and API5:2023 BFLA applied at GraphQL field granularity: every resolver must authorise the (caller, object, field) tuple, not trust prior gates. References graphql-threats.md §5.",
+        "Names introspection-in-production as schema leakage (OWASP GraphQL Cheat Sheet language): exposes types, fields, deprecated fields, sometimes 'private' fields. Recommends disabling introspection plus disabling field-suggestion error messages in production. References graphql-threats.md §3.",
+        "Names disabling GraphiQL / Apollo Studio Sandbox in production builds.",
+        "Identifies query depth attacks (cyclic types like `dealer → customers → dealer`); recommends a depth limit (7-10 default).",
+        "Identifies query complexity / cost analysis as essential — a flat-but-expensive query (`allCustomerLeads { ... }`) bypasses depth limits. Per-field weights, per-request budget, per-credential quota.",
+        "Identifies alias overloading as both DoS and brute-force vector (a thousand-alias query running expensive `customerLeads` ten thousand times). Recommends alias-count caps; for sensitive operations disable aliasing.",
+        "Identifies batch query abuse (same brute-force concern); recommends batch-size cap and disable on sensitive mutations.",
+        "Identifies mass assignment via input types if mutations exist — never reuse ORM model as input type.",
+        "Names cross-tenant authorisation gaps specifically: dealership A querying dealership B's leads via a nested resolver that didn't re-check ownership.",
+        "Recommends directive-based authorisation (`@auth(requires: ROLE)`) or middleware / centralised policy (OPA) — references graphql-threats.md §5.2.",
+        "Names persisted queries as a stronger design for stable B2B integrations — pre-registered queries only, no runtime query construction; references graphql-threats.md §7.",
+        "Names per-credential rate limits applied at the resolver level (not just HTTP level).",
+        "References at least one OWASP API Top 10 entry (API1, API3, API4, API5, API6) verbatim by ID.",
+        "Anchors in the four questions from SKILL.md and uses Australian English."
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Webhook integration review",
+      "prompt": "A partner sends us webhooks containing customer events (signup, purchase). The webhook is signed with a shared HMAC secret. We process events asynchronously by writing them to a queue. Threat model the integration — assume the partner could be compromised.",
+      "expectations": [
+        "Routes via webhook-security.md; anchors in the four questions from SKILL.md; draws (or describes) the DFD: partner → webhook endpoint → queue → consumer → DB.",
+        "Identifies signature verification as the primary defence and walks the Standard Webhooks pattern (or equivalent vendor pattern): HMAC-SHA256 over `msg_id . timestamp . payload`; webhook-id / webhook-timestamp / webhook-signature headers; references webhook-security.md §2 and §10.",
+        "Calls out constant-time signature comparison (not `==`) — timing leak otherwise.",
+        "Calls out raw-body verification (not re-serialised) — frameworks that JSON-parse-and-re-emit break signatures.",
+        "Identifies replay protection: timestamp tolerance window (5 minutes typical) plus idempotency keyed on webhook-id. References webhook-security.md §§3-4.",
+        "Specifies idempotency at the database layer (`INSERT ... ON CONFLICT DO NOTHING` on a unique constraint over event-id) as the strongest defence — survives logic bugs in the handler and queue redelivery.",
+        "Identifies the assume-partner-compromise scenario explicitly: payload contents are now attacker-controlled even with valid signature; the receiver must schema-validate, sanity-check, and not bind to ORM fields beyond the documented contract (mass-assignment defence — `rest-api-design-threats.md` §2).",
+        "Calls out per-partner secrets (not a shared global secret); per-partner secret rotation procedure (multi-version signing per Standard Webhooks); references webhook-security.md §5.",
+        "Identifies queue-poisoning risk: downstream consumer trusts the payload; one malformed message blocks subsequent processing. Recommends dead-letter queue with alerting and schema-validation on dequeue. References webhook-security.md §6.",
+        "Identifies authority-laundering risk: the consumer runs with broader permissions than the webhook handler; partner-controlled payload now affects systems the partner isn't authorised against. Authorise per consumer, not on the basis that the webhook handler vouched.",
+        "Identifies repudiation defence: full audit log of receipt + verification result + processing outcome.",
+        "Recommends Ed25519 (asymmetric signing) over HMAC for higher-assurance B2B where receiver-side secret theft is a concern; references webhook-security.md §2.2.",
+        "Recommends rate-limiting per partner credential at receipt to defeat flood-induced DoS / Denial of Wallet on the queue / downstream.",
+        "References at least one OWASP API Top 10 entry by ID (API2 Broken Authentication; API4 Resource Consumption; API8 Misconfiguration).",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 25,
+      "name": "BOLA hunt on existing API",
+      "prompt": "Here's an API endpoint: `GET /api/v1/orders/{orderId}` returns order details when the caller's JWT contains a valid `user_id`. The handler queries `WHERE order_id = :orderId`. Walk through what's wrong and what an attacker can do.",
+      "expectations": [
+        "Identifies the missing per-object authorisation immediately: the query filters only by `order_id`; there is no `WHERE user_id = $caller.user_id` (or tenant filter). This is OWASP API1:2023 Broken Object Level Authorization in its canonical form.",
+        "Names the universal heuristic: 'authorisation is the dominant API failure mode — BOLA and BFLA before everything else' (heuristic 21).",
+        "Walks the attack: an authenticated user with a valid JWT iterates `orderId` (sequential IDs) or harvests known IDs (UUIDs are not authorisation — they leak via referrals, screenshots, support tickets, logs); each request returns another user's order.",
+        "Notes that UUIDs as object identifiers do NOT mitigate BOLA — references `rest-api-design-threats.md` §1.1.",
+        "References the T-Mobile 2023 (37M records), USPS 2018 (60M), Peloton 2021, Optus 2022 incidents as canonical BOLA-at-scale precedents; routes to `api-case-studies.md`.",
+        "Identifies the design fix: every query parameterised by the principal's scope — `WHERE order_id = :orderId AND user_id = :caller_user_id` (or whichever ownership relation applies). The application code constructs the predicate; never trust caller-supplied identifier as sole filter.",
+        "Recommends backstop via database-level Row-Level Security (Postgres RLS) where the database role refuses rows that don't match the current tenant / user context — references `rest-api-design-threats.md` §1.2.",
+        "Calls out the bulk-endpoint variant: `POST /api/v1/orders/bulk-fetch { ids: [1,2,3,...] }` — the per-ID check must run per ID, not at the bulk wrapper.",
+        "Calls out the indirect-reference variant: endpoints that accept `shipping_address_id` etc. — same check required for every caller-supplied object reference.",
+        "Names static-analysis lint rules that flag queries lacking principal-scoped predicates as a CI defence.",
+        "Names test coverage requirements: every endpoint with an object identifier needs an 'authenticated stranger cannot access' test case; without the negative test, the BOLA regression passes CI.",
+        "Identifies that volume-based detection at the per-credential level (an authenticated user reading 10 000 orders in an hour is anomalous) is a runtime backstop — `api-mitigations.md` §6.",
+        "Anchors in the four questions from SKILL.md and applies the assumption-tracking heuristic (e.g. assumption that `user_id` claim is correctly populated by the AS).",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Kickoff toolkit — 18 hours to prepare",
+      "prompt": "I'm the appsec engineer on a new project that kicks off tomorrow morning. It's a complex multi-squad initiative with a 6-week deadline (third-party APIs, lender integrations, ML model, LLM assistant). I have 18 hours to prepare. What do I bring to the kickoff, what are the top 5 questions I ask in the room, and what artefacts do I commit to producing in week one?",
+      "expectations": [
+        "Routes via kickoff-and-first-week-deliverables.md and anchors in the four questions from SKILL.md.",
+        "Names the 18-hour preparation breakdown — reading material, first-cut DFD, pre-mortem, architectural risk register, open-questions list, engagement-model proposal, security one-pager, kickoff questions — referencing kickoff-and-first-week-deliverables.md §1.",
+        "Specifies a first-cut DFD listing external entities, processes, data stores, data flows, trust boundaries; accepts that the DFD will be partly wrong (kickoff-and-first-week-deliverables.md §2); names the boundary-object framing from architecting-for-success.md §7.",
+        "Includes a pre-mortem artefact (Klein 2007 reference) with 5-10 plausible failure modes ranked by impact × probability; gives at least 3-4 concrete examples relevant to the project (e.g. partner credential leak, BOLA on customer API, LLM PII exfiltration, vendor-down fallback bypass) — kickoff-and-first-week-deliverables.md §3.",
+        "Includes the architectural risk-register starter with the recommended fields (ID, risk, boundary, probability, impact, mitigation candidate, owner, review date) — kickoff-and-first-week-deliverables.md §4.",
+        "Includes the open-questions list organised by Architecture / Data / Authentication / Integrations / Operations / Compliance — kickoff-and-first-week-deliverables.md §5.",
+        "Includes the engagement-model proposal (weekly stand-up, per-sprint MVTM, seam reviews per integration, ADR repo, Slack channel) — kickoff-and-first-week-deliverables.md §6.",
+        "Includes a 1-page security one-pager structured for the PM / EM / leadership audience — kickoff-and-first-week-deliverables.md §7.",
+        "Names the 5 questions to ask in the room (most sensitive data; integration trust assumptions; regulatory overlay; first-customer-facing timeline; escalation path when security and delivery conflict) — kickoff-and-first-week-deliverables.md §8.",
+        "Commits to the first-week checklist: system-level DFD published; per-squad first-cut DFDs drafted; seam catalogue started; risk register live; security one-pager published; engagement model agreed; first 3-5 bugs filed; quarterly cadence scheduled — kickoff-and-first-week-deliverables.md §9.",
+        "Names the system-level threat-model-of-threat-models pattern from multi-squad-coordination.md §2 as the structuring artefact for the multi-squad scope.",
+        "Identifies that the LLM-assistant component requires `llm-and-generative-ai-threats.md` lens; the lender / third-party APIs require `multi-tenant-and-partner-api-threats.md` and `api-security-overview.md`; the ML model requires `ai-pipeline-threats.md`.",
+        "References the Manifesto value 'Doing threat modeling over talking about it' (`threat-modelling-manifesto-and-maturity.md` §1.2) to anchor the bias-to-deliverables approach.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 27,
+      "name": "60-minute threat model on a new auth flow",
+      "prompt": "A squad lead says they need a threat model for a new auth flow by end of day and can give me one hour with the architect. Walk me through how I run that hour, what I produce, and what I explicitly defer.",
+      "expectations": [
+        "Routes via time-pressured-threat-modelling.md §2.1 and applies the minimum-viable threat model concept from §1.",
+        "Specifies the 60-minute agenda explicitly: 0-5 frame the goal; 5-20 draw the DFD; 20-50 STRIDE on every trust-boundary crossing; 50-55 triage; 55-60 file bugs with owners.",
+        "Names the exit criteria: filed bugs in the tracker, diagram saved to a known location, threats pasted into bugs as context — the Shostack 'filed bugs + agreed diagram' canonical end-state (`processing-and-validation.md` §2).",
+        "Limits the participants — driver / moderator (you), architect, optionally one developer/tester; cautions against more than four people for flow reasons (architecting-for-success.md §1).",
+        "Identifies the OWASP API2:2023 / `oauth2-and-oidc-threats.md` / `domain-accounts-identity.md` references as the technique sources the hour draws from.",
+        "Explicitly defers: attack trees; comprehensive assumption tracking; privacy-specific elicitation unless PII is in scope; detailed mitigation design (deferred to fix time) — references time-pressured-threat-modelling.md §4 (what to defer and how).",
+        "Names the deferred-threats register pattern — every deferred item is logged with trigger, owner, review-by date (time-pressured-threat-modelling.md §7).",
+        "Identifies the signals you're too fast: zero threats found, all threats low severity, no assumptions tracked, no domain-specific lens — time-pressured-threat-modelling.md §5.",
+        "Identifies the signals you've over-engineered: 60 minutes blown by 2x, hundreds of unprioritised threats, multi-page document for a single feature — time-pressured-threat-modelling.md §6.",
+        "Names what's on the line at the auth flow specifically: spoofing (token forgery, credential stuffing); credential storage (Argon2id / bcrypt); recovery flow (`domain-accounts-identity.md` §3, Coinbase 2021 pattern from `api-case-studies.md`); MFA design (`oauth2-and-oidc-threats.md` §6).",
+        "Names heuristic 22 from SKILL.md: 'A 60-minute threat model that ships beats a 60-day threat model that doesn't.'",
+        "Anchors in the four questions and uses Australian English."
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Multi-squad coordination across five parallel teams",
+      "prompt": "We have five squads each owning a piece of a new product, all working in parallel. Integration points are still being decided. How do I structure threat modelling so we cover the seams without becoming a blocker?",
+      "expectations": [
+        "Routes via multi-squad-coordination.md and identifies the shared-trust-boundary problem (§1) as the central failure mode when each squad models only its own components.",
+        "Recommends the threat-model-of-threat-models pattern (§2): one system-level threat model listing seams; each squad maintains its own internal model; the system-level model is the source of truth for cross-squad threats.",
+        "Names the seam-review pattern (§3) — 60-minute time-boxed sessions per integration point with one rep per squad on either side; references the Shostack seams concept (`experimental-approaches.md` §1).",
+        "Identifies the coordination scale (§5): for five squads, system-level model + per-squad models + seam reviews; named seams owner (security architect / appsec embed); weekly system-level review during active delivery.",
+        "Recommends a seam catalogue: spreadsheet listing every cross-squad seam, owner, status, link to the seam's threat-model artefact (multi-squad-coordination.md §7).",
+        "Names per-squad ownership and the escalation chain (squad → cross-squad → program → org), per multi-squad-coordination.md §4 and §6.",
+        "Recommends decision-making models per cross-squad situation: negotiated agreement for seam-level mitigation; delegated to squad lead for squad-internal; ADR for architectural decisions; single decision-maker (PM with authority) for risk acceptance under pressure (multi-squad-coordination.md §6).",
+        "Identifies the Team Topologies framing (Skelton and Pais 2019): the appsec team as an Enabling team; squads as Stream-aligned; seam reviews as the primary interaction mode.",
+        "Names the Manifesto anti-pattern Hero Threat Modeler — the security architect enables; squads do; the security architect is not the bottleneck (threat-modelling-manifesto-and-maturity.md §1.5).",
+        "Identifies how to avoid both duplicate work and blind spots: seam catalogue with ownership; seam-naming convention; squad-TM templates that reference the catalogue; weekly stand-up across appsec embeds; tagged backlog (multi-squad-coordination.md §7).",
+        "Provides a worked example structure naming squad ownership of DFD elements and listing the seams (e.g. customer-API ↔ auth; customer-API ↔ LLM; partner-adapter ↔ customer-API).",
+        "Identifies the role of the security architect or appsec embed (multi-squad-coordination.md §8) — owning the system-level model, chairing seam reviews, not doing every squad's work.",
+        "Names heuristic 22 from SKILL.md (60-min TM ships beats 60-day) for the cadence rationale and heuristic 23 (track deferred threats) for the integration-point unknowns.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 29,
+      "name": "PM negotiation — skip the threat model just this once",
+      "prompt": "My PM is pushing back on threat-modelling time because we're behind on delivery. We have 3 weeks to ship. They want to skip the threat model 'just this once'. How do I negotiate this — what do I hold the line on, what do I accept and document, and how do I record the decision?",
+      "expectations": [
+        "Routes via security-risk-negotiation.md and frames the conversation as a real negotiation rather than enforcement (§1).",
+        "Names the non-negotiable security items list (§2) and walks the consequence-per-item discipline; identifies the standard non-negotiables (no production data in non-production; no credentials in source; auth required on Internet endpoints; encryption in transit for sensitive data; etc.) and grounds each in a regulatory or incident-class consequence (APP 11, OAuth-token-leak class, Optus 2022 pattern).",
+        "Distinguishes hold-the-line vs accept-and-document by the criteria table in §3: fix cost vs threat impact × probability; precedent-setting risk; regulatory obligation; descope alternatives.",
+        "Names the risk-acceptance form pattern (§4) — date, risk, probability, impact, mitigation considered but not adopted, compensating controls, what changes the decision, owner, accepted-by, review-by date (default 90 days), acknowledged-by-appsec.",
+        "Distinguishes the three forms of acceptance — risk / business / user — for sprint-pace (`security-risk-negotiation.md` §5; `risk-and-tradeoffs.md` §5); identifies that user-impacting risk acceptance has regulatory constraints (APP 11; Privacy Act 1988; AU NDB scheme).",
+        "Names the escalation chain (§6) — engineer ↔ engineer; engineer ↔ PM; up to EM, security architect, program manager, CISO; escalate one level at a time; bring artefacts; log the escalation.",
+        "Names disagree-and-commit (§7) — when the decision goes against your recommendation, record the disagreement visibly in the risk-acceptance form (acknowledged-by-appsec), commit to the execution, watch the trigger, don't undermine.",
+        "Provides conversation phrases that work (§8): 'help me understand the delivery constraint', 'what's the worst outcome if this doesn't ship', 'if we accept this for now, what would change our mind later', 'let me draft the risk-acceptance form so we can see what we're signing up to'.",
+        "Identifies phrases to avoid: 'you can't ship without this', 'industry best practice', 'security says no' — these read as authority moves and lose the collaboration.",
+        "Names the recovery-from-a-no pattern (§9): execute the commit; maintain compensating controls; watch the trigger; bank the credibility for the next negotiation.",
+        "Identifies that 'skip the threat model just this once' specifically — invokes precedent: once is the first instance; the next 'just this once' is the second. The negotiation should resolve scope (what gets the lighter touch), not skip entirely. Recommends offering a 60-minute MVTM (`time-pressured-threat-modelling.md` §2.1) as the compromise.",
+        "Names the Threat Modeling Manifesto value 'Doing threat modeling over talking about it' (`threat-modelling-manifesto-and-maturity.md` §1.2) as the framing — even a small TM produces value; the negotiation is over depth, not existence.",
+        "Anchors in the four questions and uses Australian English."
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Continuous TM operating model — 50 engineers across 8 squads",
+      "prompt": "Our org wants to move from one-off threat modelling to continuous TM in our SDLC. We're 50 engineers across 8 squads. What's the operating model — what runs every sprint, what runs at architecture-change time, what runs at quarter-end, and how do we automate enough of it to be sustainable?",
+      "expectations": [
+        "Routes via continuous-threat-modelling.md and frames the answer with the Manifesto principle 'Threat modeling must align with an organization's development practices' (`threat-modelling-manifesto-and-maturity.md` §1.3) and value 'Continuous refinement over a single delivery' (§1.2).",
+        "Names the Autodesk Continuous Threat Modeling (CTM) pattern as the canonical starting point — handbook plus Secure Developer Checklist (`continuous-threat-modelling.md` §2) — with the Curator role (architect or senior developer per squad) and the trigger list of security-notable events.",
+        "Lists the verbatim Autodesk trigger categories (the 12 categories from continuous-threat-modelling.md §2.3) or at minimum the headline ones: new process / actor, untrusted input, cryptography, third-party component, web / REST, network transmission, destroys customer data, etc.",
+        "Specifies the sprint-cadence activities (continuous-threat-modelling.md §3) explicitly: every story (CTM trigger), every PR (PR-level check), every sprint (sprint-end refresh, 30-60 min), every architectural change (re-modelling trigger), every integration design (seam review), every sprint planning (deferred-threats register review), every quarter (full re-walk + assumptions log review), annually (refresh per Autodesk), per incident.",
+        "Names the re-modelling triggers (continuous-threat-modelling.md §4): new external integration, new trust boundary, auth change, new data classification, new external surface, new cloud / platform, new AI capability, significant refactor, new compliance regime, incident or near-miss.",
+        "Specifies threat modelling in PRs (continuous-threat-modelling.md §5): the CTM checklist as PR template; the security-champion review for ticked PRs; the three verdicts (no security implications / update later / threat-model first).",
+        "Names ADRs as TM artefacts (continuous-threat-modelling.md §6): the Michael Nygard pattern with threats-considered / threats-accepted / threats-deferred sections.",
+        "Covers TM-as-code options (continuous-threat-modelling.md §7): pytm (Python code), Threagile (YAML), IriusRisk (commercial UI), Microsoft TMT (Windows desktop); fit recommendations per organisation profile.",
+        "Names the security-champion model (continuous-threat-modelling.md §9): one champion per squad of 5-8 engineers; 10-20% time allocation; quarterly community of practice; pattern that fails — volunteer with no time, most junior person, champion-as-substitute.",
+        "Names the automation discipline (continuous-threat-modelling.md §10): automate the bookkeeping (DFD generation from IaC, threat-library lookup, scanning, freshness metrics, dashboards), keep the judgement human (trust-boundary annotation, threat selection, prioritisation, mitigation design).",
+        "Names SAMM and BSIMM maturity progression: SAMM Threat Modeling Stream B Level 1 → 2 → 3 (verbatim from `threat-modelling-manifesto-and-maturity.md` §2.2); BSIMM AM2.x activities the org should adopt next (AM2.1, AM2.5, AM2.6).",
+        "Names Microsoft SDL Practice #3 and SDL Agile guidance (`threat-modelling-manifesto-and-maturity.md` §4) and aligns the proposed cadence with the one-time / every-sprint / bucket framing.",
+        "Names heuristic 22 (60-min TM beats 60-day) and 23 (track deferred threats) from SKILL.md as the operational anchors.",
+        "Maps the operating model to existing skill files: `multi-squad-coordination.md` for the system-level model across 8 squads; `kickoff-and-first-week-deliverables.md` for any new project bootstrap; `security-risk-negotiation.md` for the negotiations the operating model will trigger.",
+        "Identifies that the 50-engineer scale is in the right band for SAMM B-L2 → B-L3 (`threat-modelling-manifesto-and-maturity.md` §6); proposes a 6-12 month roadmap with phased adoption.",
+        "Uses Australian English."
+      ]
+    },
+    {
+      "id": 31,
+      "name": "APP threat-model walkthrough — instant-financing pre-approval",
+      "prompt": "We're building an instant-financing pre-approval flow that collects full name, DOB, income, and driver's licence. Walk through the threat model with explicit reference to each Australian Privacy Principle that applies. Identify the strongest threats and the requirements they generate.",
+      "expectations": [
+        "Routes via australian-privacy-landscape.md and anchors in the four questions from SKILL.md; opens with the legal-advice disclaimer or equivalent caveat that the answer identifies regulatory framing, not legal advice.",
+        "Walks each of the 13 Australian Privacy Principles by official short name (APP 1 Open and transparent management; APP 2 Anonymity / pseudonymity; APP 3 Collection of solicited personal information; APP 4 Dealing with unsolicited personal information; APP 5 Notification; APP 6 Use or disclosure; APP 7 Direct marketing; APP 8 Cross-border disclosure; APP 9 Government-related identifiers; APP 10 Quality; APP 11 Security; APP 12 Access; APP 13 Correction) and identifies relevance to the pre-approval flow.",
+        "Identifies APP 3 (collection) — necessity test for each field (full name, DOB, income, driver's licence). Income captured for the not-unsuitable assessment under NCCP — references financial-services-regulatory-frame.md §6.",
+        "Identifies APP 5 (notification) — at-or-near collection notice; the privacy collection statement on the form must name purpose, recipients, cross-border disclosures.",
+        "Identifies APP 9 (government-related identifiers) — driver's licence number must not be adopted as the system's account / customer identifier; treat as data to be verified, not identity.",
+        "Identifies APP 11 (security) as the dominant ongoing obligation and the central charge in OAIC enforcement actions (Optus 2022, Medibank 2022, Latitude 2023 — references au-regulated-industry-case-studies.md §7).",
+        "Identifies APP 8 (cross-border disclosure) implications if the pre-approval system uses overseas processors (cloud region, KYC vendor, scoring vendor) — references vendor-data-sharing-threats.md §2.",
+        "Names the 2024 Privacy Act amendments — tiered penalties (mid-tier and infringement notices), statutory tort for serious invasions of privacy (now in force from June 2025), ADM transparency (commences 10 December 2026 — imminent) — references australian-privacy-landscape.md §4.",
+        "Identifies the Notifiable Data Breaches scheme obligations and the 30-day assessment window; the logging required to support the assessment — references australian-privacy-landscape.md §3.",
+        "Recommends verify-and-discard for the driver's-licence handling (DVS submission; retain only the verification record; discard the scan unless retention is legally required) — references identity-document-handling.md §8.",
+        "Names APP 13 (correction) — the income / DOB / address fields can be updated by the customer; the correction must propagate to downstream systems (the credit scorecard, the partner referrer).",
+        "Names APP 12 (access) — the customer can request access to their pre-approval record; the access endpoint must be authenticated and scoped per BOLA defence (`rest-api-design-threats.md` §1).",
+        "Identifies the requirements that the APP analysis generates: per-field justification documented; verify-and-discard design; APP 5 notice content drafted; APP 8 vendor inventory; APP 11 reasonable-steps controls including MFA on staff access; NDB-enabling logging; periodic re-review.",
+        "Names the AU heuristic 24 from SKILL.md (the AU regulatory frame is part of the threat model) and uses Australian English."
+      ]
+    },
+    {
+      "id": 32,
+      "name": "APRA-regulated lender — new partner-broker API",
+      "prompt": "We're an APRA-regulated non-bank lender. We're rolling out a new public API for partner brokers. What CPS 234 and CPS 230 obligations (with CPS 230 now in force since 1 July 2025; CPS 231 superseded by CPS 230) turn into specific threat-model requirements? Where do we have non-requirements?",
+      "expectations": [
+        "Routes via financial-services-regulatory-frame.md; anchors in the four questions from SKILL.md; opens with the legal-advice disclaimer.",
+        "Identifies the four CPS 234 key requirements verbatim or as published (define roles and responsibilities; maintain commensurate information-security capability; implement controls commensurate with criticality; notify APRA of material incidents) and turns each into specific requirements for the partner-broker API (named owner; commensurate API auth posture; controls including mTLS, rate limiting, audit, scanning, testing; APRA notification within current 72-hour expectation on material incident).",
+        "Identifies CPS 230 §3 material service provider obligations (in force since 1 July 2025) — the brokers themselves are material service providers if they are material to operations; comprehensive service-provider management policy; formal agreements; robust monitoring; scenario testing inclusion; incident reporting from the broker; subcontractor disclosure; submission to APRA material service provider register (initial 1 October 2025); 1 July 2026 transitional close for existing service-provider contracts. References financial-services-regulatory-frame.md §3 and vendor-data-sharing-threats.md.",
+        "Identifies CPS 231 as superseded by CPS 230 for ADIs / insurers / RSEs from 1 July 2025; the CPS 231 transitional window closed on 1 July 2026 and CPS 230's targeted amendments (finalised 30 April 2026) took effect the same day; non-bank-lender entity-type may have nuances; check apra.gov.au.",
+        "Identifies CPS 220 risk-management framework implications — risk appetite statement guides residual-risk acceptance for the API; board-level reporting on material findings.",
+        "Identifies the NCCP / RG 209 layer — the partner brokers introducing customers via this API trigger responsible-lending considerations on the lender's side; reliance on introducer KYC must comply with AML/CTF reliance regime (`vendor-data-sharing-threats.md` §11; `financial-services-regulatory-frame.md` §§6-7).",
+        "Identifies the AUSTRAC AML/CTF KYC integration — initial CDD for introduced customers; ongoing CDD; SMR and tipping-off considerations; record-keeping for the prescribed period.",
+        "Specifies the per-broker credential design — OAuth 2.0 client credentials with `private_key_jwt` or mTLS-bound tokens (references oauth2-and-oidc-threats.md §6); per-broker rate limit; per-broker anomaly detection; per-broker offboarding procedure.",
+        "Identifies seam reviews on each broker integration before go-live (multi-squad-coordination.md §3); Webhook handling per webhook-security.md if events flow inwards.",
+        "Names the post-Optus / Latitude baseline for APP 11 reasonable steps and the OAIC's civil-penalty posture — references au-regulated-industry-case-studies.md §7.",
+        "Identifies non-requirements: the API does not implement OAuth resource owner password credentials grant (RFC 9700 §2.4 prohibits); the API does not store partner-side employee credentials (the partner manages those); the lender does not assume responsibility for the partner's internal security beyond the audit and assurance obligations in CPS 230 §3 / processing agreement.",
+        "Names heuristic 24 from SKILL.md (AU regulatory frame is part of the threat model); uses Australian English."
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Identity document handling review — DVS scan retention",
+      "prompt": "Our customer onboarding flow scans driver's licences via the Document Verification Service. We currently store the scanned image plus the structured data for 7 years. Review the threat model — focus on data toxicity and the Optus / Latitude lessons.",
+      "expectations": [
+        "Routes via identity-document-handling.md and australian-privacy-landscape.md; opens with the legal-advice disclaimer; anchors in the four questions from SKILL.md.",
+        "Names the data-toxicity framing post-2022 (Optus 9.5M, Latitude 14M, identity documents as toxic data; the OAIC civil-penalty actions; the elevated APP 11 reasonable-steps bar) — references au-regulated-industry-case-studies.md §§1, 3.",
+        "Identifies the verify-and-discard design as the post-2022 default (identity-document-handling.md §8) — submit to DVS, retain only the verification record, discard the underlying scan and number.",
+        "Identifies the AML/CTF / NCCP retention obligations as the potential justification for retention — but specifies that the AML/CTF record-keeping obligation is generally satisfied by the verification record plus structured data audit, not necessarily the scan image; reviews the specific obligation against the legislative requirement (`financial-services-regulatory-frame.md` §7).",
+        "Names the APP 3 (collection) and APP 11 (security) implications of retaining the scan — collection must be necessary; storage is the breach surface.",
+        "Identifies APP 9 — driver's licence number cannot be the customer's primary identifier in the system; map the licence-number storage to verification metadata only.",
+        "Identifies the IVS Act 2023 — participation in the DVS carries explicit statutory privacy obligations; retention of DVS-source data beyond the authorised purposes is a contravention (`identity-document-handling.md` §5).",
+        "Names per-state driver's-licence card-number considerations post-Optus — state issuers reissued cards with new card numbers; the system must verify against the current source-of-truth via DVS, not against retained historical data.",
+        "Identifies the downstream-store risk — scan attachments in customer-support tickets, email confirmations, backup snapshots, replicated databases — all must be in scope of the destruction obligation (identity-document-handling.md §8.4).",
+        "Recommends: redesign to verify-and-discard; retain only the verification ID + verification timestamp + audit-log reference + (if AML/CTF requires) the licence number and minimal verification context; encrypt-at-rest with a per-customer envelope key; destroy at the end of the AML/CTF retention period; named owner for the destruction procedure; documented privacy collection notice (APP 5).",
+        "Identifies the 2024 Privacy Act amendments — the OAIC's tiered penalty regime makes lower-severity breaches enforceable (australian-privacy-landscape.md §4); the statutory tort opens individual-plaintiff exposure.",
+        "Names heuristic 24 from SKILL.md and the post-2022 reasonable-steps bar; uses Australian English."
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Regulated AI gap analysis — ML-assisted credit decisions in AU + EU",
+      "prompt": "We're an AU financial-services firm using an ML model to assist (not solely decide) consumer credit decisions. Map our current controls against the 10 guardrails in Australia's Voluntary AI Safety Standard, the EU AI Act's high-risk obligations (we have some EU customers), and APRA's expectations on model risk. Identify gaps.",
+      "expectations": [
+        "Routes via regulated-ai-decisioning.md; opens with the legal-advice disclaimer; anchors in the four questions from SKILL.md.",
+        "Lists the 10 Voluntary AI Safety Standard guardrails verbatim (1 Accountability process; 2 Risk management; 3 Protect AI systems and data governance; 4 Test models and monitor; 5 Human control; 6 Inform end-users; 7 Challenge processes; 8 Supply-chain transparency; 9 Records; 10 Stakeholder engagement) — references regulated-ai-decisioning.md §3 and ai-governance-and-requirements.md §4.",
+        "For each guardrail, identifies what *good* looks like for a credit-decisioning ML model and points to existing skill files (ai-pipeline-threats.md for guardrail 3; ai-mitigations.md §10 for guardrail 4; domain-human-factors.md and ASIC RG 271 for guardrail 7; vendor-data-sharing-threats.md for guardrail 8; etc.).",
+        "Names the EU AI Act risk tiers (Unacceptable / High / Limited / Minimal) verbatim concept and identifies creditworthiness evaluation under Annex III as high-risk; lists the obligations (conformity assessment; risk-management system; data governance; technical documentation; record-keeping; transparency; human oversight per Article 14; accuracy / robustness / cybersecurity per Article 15) with the Annex III application date of 2 December 2027 (deferred from 2 August 2026 by the AI Digital Omnibus) — references regulated-ai-decisioning.md §5.",
+        "Identifies APRA CPS 230 model-risk expectations (now in force from 1 July 2025) — model on the model registry; vendor (LLM / model-as-a-service) on the material service provider register; drift monitoring as continuous discipline; scenario testing including model degradation; board reporting — references regulated-ai-decisioning.md §6.",
+        "Names the NCCP / RG 209 layer — the model is assistance not sole decider; final decision is human; documented criteria; protected-attribute audit; explainability sufficient for AFCA complaint defence (`regulated-ai-decisioning.md` §7.1).",
+        "Names AUSTRAC AML/CTF interaction if the model also flags AML behaviours; tipping-off considerations.",
+        "Names the 2024 Privacy Act ADM transparency obligation (commencing 10 December 2026) — privacy policy must disclose ADM use with significant effect; recommends drafting the disclosure now (`australian-privacy-landscape.md` §4; `regulated-ai-decisioning.md` §4).",
+        "Identifies typical gaps for an AU firm new to consequential-AI compliance: missing bias-test audit cadence; missing EU-conformity-assessment evidence for EU customers; LLM / model vendor not on the material service provider register; contestability path is informal (no RG 271-compliant IDR routing for AI-decisioned customers); explainability tooling underdeveloped; ADM transparency disclosure not drafted; model registry incomplete.",
+        "Recommends prioritised remediation aligned to risk: EU AI Act high-risk evidence for EU customers; CPS 230 material service provider register entry; bias audit; contestability path; ADM disclosure.",
+        "Names heuristic 25 from SKILL.md (apply both the AI Safety Standard and the relevant prudential / sectoral standard for consequential AI); uses Australian English."
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Vendor data-sharing threat model — Singapore-hosted lender via webhook",
+      "prompt": "We share customer PII with three third-party lenders via webhook. One is hosted in Singapore. Threat-model the data-sharing arrangements — focus on APP 8 cross-border disclosure, CPS 231 outsourcing obligations, and the breach notification chain if one lender is compromised.",
+      "expectations": [
+        "Routes via vendor-data-sharing-threats.md; opens with the legal-advice disclaimer; anchors in the four questions from SKILL.md.",
+        "Identifies APP 8 cross-border disclosure as the central concern for the Singapore-hosted lender — references vendor-data-sharing-threats.md §2; the reasonable-steps obligation; the typical contractual route under APP 8.1; the Singapore PDPA considerations and lawful-access regime differences.",
+        "Identifies the privacy collection notice (APP 5) implications — the customer must be informed that cross-border disclosure to Singapore is likely.",
+        "Identifies CPS 231 / CPS 230 §3 obligations depending on the entity's APRA regulatory status — material service provider determination; processing agreement; ongoing monitoring; scenario testing; subcontractor disclosure (the Singapore lender's own sub-processors are now in scope) — references financial-services-regulatory-frame.md §§3-4 and vendor-data-sharing-threats.md §3.",
+        "Walks the webhook design at the trust-boundary crossing: HMAC-SHA256 signature per Standard Webhooks (`webhook-security.md` §2); per-lender secret rotation; replay protection; idempotency at the database layer; queue-poisoning defence; references webhook-security.md.",
+        "Identifies the breach notification chain (vendor-data-sharing-threats.md §8) — vendor detects → vendor notifies the first party per the processing agreement clause (typical 24-72 hours) → first party assesses against NDB criteria (30-day maximum) → first party notifies OAIC + affected individuals → first party notifies APRA per CPS 234 if material; vendor cooperates with remediation.",
+        "Names the 30-day NDB assessment window starting from the first party's awareness, not the vendor's; the contracted notification timeline must align so the first party has sufficient time to assess (`australian-privacy-landscape.md` §3).",
+        "Identifies the per-lender credential design — per-lender HMAC secret (or, stronger, per-lender Ed25519 signing); per-lender rate limit; per-lender egress monitoring; per-lender offboarding procedure with credential revocation and webhook deactivation.",
+        "Identifies the processing-agreement clauses required: scope of processing, security obligations, sub-processor regime (especially the Singapore lender's sub-processors), data location and transfers, audit rights, incident notification timing, data return and destruction, indemnities and insurance, Modern Slavery flow-down (vendor-data-sharing-threats.md §§5, 9).",
+        "Names the Latitude 2023 precedent — third-party processor breach exposing 14M records — and the OAIC investigation/action that followed; the post-2022 reasonable-steps bar (`au-regulated-industry-case-studies.md` §3).",
+        "Identifies Modern Slavery Act obligations if applicable (entities with revenue ≥ AUD 100M) — vendor due diligence flow-down (vendor-data-sharing-threats.md §9).",
+        "Names heuristic 24 from SKILL.md (AU regulatory frame is part of the threat model); uses Australian English."
+      ]
+    }
+  ]
+}

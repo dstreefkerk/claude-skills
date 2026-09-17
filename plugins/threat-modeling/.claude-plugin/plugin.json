@@ -1,0 +1,8 @@
+{
+  "name": "threat-modeling",
+  "description": "Design-time threat modelling — Shostack 2014 baseline extended for AI/ML, cloud-native, CI/CD supply chain, API security, sprint-pace TM, Australian regulated industry, OT/ICS, hardware/firmware, medical device, automotive and confidential computing — plus a companion skill that produces threat-model documents, risk registers, kickoff packs and executive summaries.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Daniel Streefkerk"
+  }
+}

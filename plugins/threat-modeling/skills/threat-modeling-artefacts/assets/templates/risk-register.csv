@@ -1,0 +1,2 @@
+Threat ID,Description,Component,STRIDE,Severity,Likelihood,Risk score,Owner,Status,Mitigation status,Due date,Mitigation summary,Residual risk,Last updated,Notes
+TM-EXAMPLE-001,Example threat row — replace,Example component,S,High,Medium,4,Owner Name,Identified,Not started,2026-06-30,M-001,Low after mitigation,2026-05-20,Replace with real entries

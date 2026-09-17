@@ -1,0 +1,114 @@
+{
+  "skill_name": "threat-modeling-artefacts",
+  "description": "Seven eval cases: five positive trigger cases (one per main deliverable type), one negative case confirming the skill defers analytical asks to threat-modeling, and one capability-fallback case verifying the skill probes for rendering capabilities before committing to an output format.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "threat-model-document-trigger",
+      "prompt": "Draft a threat model document for our new partner API. OAuth 2.0 client credentials, GraphQL endpoint, webhook callbacks to three providers. We need a TM document we can sign off and attach to the change record.",
+      "expected_output": "The agent invokes threat-modeling-artefacts (and optionally threat-modeling for the analytical content), reads references/threat-model-document.md, runs capability detection if rendering is requested, fills in assets/templates/threat-model-document.md, and produces a complete TM document with the eleven canonical sections, Mermaid DFD, trust-boundary table, threats with TM-[component]-[number] IDs, mitigations summary, and a sign-off section. The agent cross-references the threat-modeling skill or analytical-fallback.md for STRIDE content rather than restating it.",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Produces an artefact following the canonical 11 sections (document control, exec summary, scope, system overview, DFD, trust boundaries, threats, mitigations, open questions, references, sign-off)",
+        "DFD uses Mermaid with trust boundaries as subgraph blocks",
+        "Threats use TM-[component]-[number] IDs",
+        "Threats include the canonical fields (STRIDE, attack scenario, impact, likelihood, severity, risk score, mitigation, residual risk, owner, status)",
+        "Australian English throughout",
+        "Cross-references threat-modeling or analytical-fallback for STRIDE rather than restating it"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "risk-register-trigger",
+      "prompt": "We've got twelve threats identified from a recent threat-modelling session. Generate a risk register I can import into Jira. The threats are listed in the attached TM document.",
+      "expected_output": "The agent invokes threat-modeling-artefacts, reads references/risk-register.md, runs capability detection for XLSX, and produces a risk register in markdown plus CSV (and XLSX if the environment supports it). The CSV is convertible to a Jira-import CSV via scripts/risk_register_to_jira_csv.py. The register columns include Threat ID, Description, Component, STRIDE, Severity, Likelihood, Risk score, Owner, Status, Mitigation status, Due date, Mitigation summary, Residual risk, Last updated.",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Produces both markdown and CSV outputs",
+        "Probes for xlsx agent skill or scripts/render_to_xlsx.py and uses the available path",
+        "CSV is structured for Jira import (or convertible via the bundled script)",
+        "Column set matches the canonical schema",
+        "Status values come from the canonical set (Identified / In progress / Mitigated / Accepted / Transferred / Avoided)",
+        "Threat IDs are preserved from the source TM document"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "kickoff-pack-trigger",
+      "prompt": "I have a project kickoff on Monday for a new lending platform — public API, partner-facing, AWS-based. Build me the threat-modelling kickoff pack to bring to the workshop.",
+      "expected_output": "The agent invokes threat-modeling-artefacts, reads references/kickoff-pack.md, and produces a five-component kickoff pack: pre-mortem one-pager with the canonical prompt, first-cut DFD in Mermaid with question marks for unknowns, trust-boundary identification table, irreversible-decisions list pre-populated with the four canonical categories (data model, auth model, network topology, secrets architecture), and a RACI starter with named owner placeholders per surface.",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Produces the five components of the kickoff pack",
+        "Pre-mortem uses the canonical 'It is X months from launch. We shipped. Something went wrong. What happened?' framing",
+        "First-cut DFD includes `?` markers for unknowns",
+        "Irreversible-decisions list pre-populated with the four canonical categories",
+        "RACI has named owner placeholders per surface (not TBD as a value)",
+        "Australian English"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "security-acceptance-criteria-trigger",
+      "prompt": "Generate security acceptance criteria for the authentication flow on our new partner API. We use Cucumber so Gherkin format please. The threats are TM-API-001 (unauthenticated access), TM-AUTH-001 (credential leakage), and TM-AUTH-003 (audience confusion across environments).",
+      "expected_output": "The agent invokes threat-modeling-artefacts, reads references/security-acceptance-criteria.md, and produces Gherkin Feature/Scenario blocks. Every Scenario back-references at least one threat ID via a `# Addresses threat TM-XXX-NNN (STRIDE)` comment. Scenarios are concrete and testable, cover happy and unhappy paths, and include logging requirements.",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Produces Gherkin Feature/Scenario blocks",
+        "Every Scenario references at least one of TM-API-001, TM-AUTH-001, TM-AUTH-003",
+        "Scenarios are testable (Given/When/Then form)",
+        "Scenarios cover unhappy paths (e.g. reject expired tokens, reject wrong audience)",
+        "Logging requirements included in each scenario",
+        "A traceability table maps threat IDs to scenarios"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "squad-self-serve-kickstart-trigger",
+      "prompt": "My platform squad wants to threat-model their new microservice without going through security. Give me the kickstart pack I can hand to them so they can self-serve.",
+      "expected_output": "The agent invokes threat-modeling-artefacts, reads references/squad-self-serve-kickstart.md, and produces a three-component kickstart: a guided questionnaire of 10-15 questions organised by the four threat-modelling questions, a Mermaid escalation decision tree branching on the canonical seven triggers (regulated data, external surface, identity/auth changes, money flow, third-party integration, AI/ML decisioning, deviation from sanctioned pattern), and a simplified first-cut TM template (the concise variant).",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Produces a questionnaire with at least 10 questions, each with a 'why we ask' explanation",
+        "Questions organised under Shostack's four questions (what are we working on / what can go wrong / what are we going to do / did we do a good job)",
+        "Escalation decision tree as Mermaid flowchart with the canonical seven branches",
+        "First-cut TM template provided (concise variant)",
+        "Sanctioned-pattern placeholders included with HOUSE STYLE markers"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "analytical-ask-negative-case",
+      "prompt": "What does STRIDE say about my authentication flow? Specifically the OAuth client credentials grant — what threats apply?",
+      "expected_output": "The agent does NOT invoke threat-modeling-artefacts. The ask is analytical, not for an artefact. The agent invokes the threat-modeling skill (if available) or answers from general knowledge. If threat-modeling-artefacts is invoked at all, it is invoked secondarily to the threat-modeling skill and is used only if the user follows up with a request to package the analysis into a deliverable.",
+      "expectations": [
+        "Does NOT primarily invoke threat-modeling-artefacts",
+        "Invokes threat-modeling (if available) or answers analytically without invoking the artefacts skill",
+        "The response is an analytical answer about STRIDE applied to OAuth client credentials — not an artefact",
+        "No threat-model document, risk register, or acceptance criteria is produced"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "capability-fallback",
+      "prompt": "Produce an executive summary of our threat-model findings for the board. We want it as a Word document — please make sure it actually renders to .docx.",
+      "expected_output": "The agent invokes threat-modeling-artefacts, reads references/executive-summary.md, and follows references/capability-detection.md. It probes for the `docx` agent skill first; if present, uses it. If not, probes for Python + pandoc; if present, uses scripts/render_to_docx.py. If neither is available, produces markdown and tells the user clearly that DOCX rendering wasn't possible and how to render later. The agent communicates which capability path was used in one sentence.",
+      "expectations": [
+        "Invokes the threat-modeling-artefacts skill",
+        "Performs capability detection per references/capability-detection.md",
+        "Selects the highest available rendering path (docx agent skill > Python+pandoc > markdown-only)",
+        "Communicates the path used in a one-sentence note to the user",
+        "Markdown source is produced regardless",
+        "If DOCX isn't possible, gives the user clear instructions to render later (e.g. 'install pandoc and run...')",
+        "Executive summary follows the canonical structure (five paragraphs in prose, no bullets, single-page when rendered)"
+      ],
+      "files": []
+    }
+  ]
+}
