@@ -15,7 +15,8 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 | `Split-Path -LeafBase` | ✗ | ✓ | `[IO.Path]::GetFileNameWithoutExtension($p)` |
 | `-AsHashtable` (ConvertFrom-Json) | ✗ | ✓ (PS6+) | `.PSObject.Properties` iteration |
 | `Get-Error` | ✗ | ✓ | `$Error[0] \| Select-Object *` |
-| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | Always use `utf8NoBOM` explicitly |
+| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |
+| `-Encoding utf8NoBOM` | ✗ | ✓ (PS6+) | As above |
 | `$PSNativeCommandUseErrorActionPreference` | ✗ | ✓ (PS7.3+) | Always check `$LASTEXITCODE` manually |
 
 ### File encoding — the PS5.1 / PS7+ trap
@@ -25,9 +26,15 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 # In PS7+:  -Encoding utf8 writes UTF-8 WITHOUT BOM
 # This silently breaks files consumed by tools that hate BOM (Linux, JSON parsers, etc.)
 
-# Always use utf8NoBOM to be explicit and portable:
-$content | Out-File -FilePath $path -Encoding utf8NoBOM
+# ✅ PS7+ only — PS5.1 has no utf8NoBOM value and fails with a parameter binding error:
 Set-Content -Path $path -Value $content -Encoding utf8NoBOM
+
+# ✅ Portable (PS5.1 and PS7+): UTF-8 without BOM via .NET
+# - Use a full path: .NET resolves relative paths against the process directory, not $PWD
+# - Joins array content with newlines and adds no trailing newline
+# - FullLanguage only: blocked under CLM
+$text = $content -join [Environment]::NewLine
+[System.IO.File]::WriteAllText($fullPath, $text, [System.Text.UTF8Encoding]::new($false))
 ```
 
 ### Version-gating code
