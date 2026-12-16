@@ -30,7 +30,7 @@ if ($results) {
     # DOES NOT RUN, although there is one result
 }
 
-# CORRECT check:
+# CORRECT check — $results must come from @(...): if it is $null, .Count throws under strict mode
 if ($results.Count -eq 0) { ... }      # Empty
 if ($results.Count -gt 0) { ... }      # Non-empty
 ```
@@ -111,7 +111,7 @@ foreach ($i in 1..5) {
 ```powershell
 "ABC" -eq "abc"      # $true — insensitive
 "ABC" -match "abc"   # $true — insensitive regex
-"ABC" -like "abc*"   # $false — no trailing match
+"ABC" -like "abc*"   # $true — insensitive; * also matches zero characters
 
 # Use 'c' prefix for case-sensitive:
 "ABC" -ceq "abc"     # $false
@@ -207,8 +207,10 @@ New-Object -TypeName SomeType                 # Always outputs the object
 $null = New-Item -Path $path -ItemType File
 [void](New-PSDrive -Name $driveName -PSProvider FileSystem -Root $root)
 
-# Use -PassThru explicitly when you DO want output — makes intent clear:
-$newFile = New-Item -Path $path -ItemType File -PassThru
+# Assign when you DO want the output. New-Item has no -PassThru; it always emits the item:
+$newFile = New-Item -Path $path -ItemType File
+# Copy-Item, Move-Item and Rename-Item emit only with -PassThru:
+$copied = Copy-Item -Path $src -Destination $dst -PassThru
 ```
 
 ### `Write-Output` is redundant in most cases — just emit implicitly
@@ -475,7 +477,8 @@ Never use these as parameter names:
 ```
 Verbose, Debug, ErrorAction, WarningAction, InformationAction,
 ErrorVariable, WarningVariable, InformationVariable,
-OutVariable, OutBuffer, PipelineVariable
+OutVariable, OutBuffer, PipelineVariable,
+ProgressAction (PS7.4+)
 ```
 
 ### Additional parameters added by `SupportsShouldProcess`
@@ -545,7 +548,7 @@ This is especially important for:
 
 ### Hashtable indexing with potentially null keys
 
-`System.Collections.Hashtable` tolerates null keys; `Dictionary<TKey,TValue>` throws `ArgumentNullException` on null keys.
+Indexing with a null key throws ("Index operation failed; the array index evaluated to null") for both `Hashtable` and `Dictionary<TKey,TValue>`, on reads and writes.
 
 ```powershell
 # WRONG — $connectorIdentifier could be $null
@@ -563,7 +566,7 @@ if (-not $health -and $key3) { $health = $lookup[$key3] }
 ### `ContainsKey` with null arguments
 
 ```powershell
-# WRONG — $_.name could be $null; .ContainsKey($null) throws on Dictionary<> types
+# WRONG — $_.name could be $null; .ContainsKey($null) throws on hashtables and Dictionary<> types
 $withHealth = $group.Group | Where-Object {
     $ConnectorHealthLookup.ContainsKey($_.name) -or
     $ConnectorHealthLookup.ContainsKey($_.kind)
@@ -596,7 +599,7 @@ foreach ($item in $collection) {
 ### Building lookup hashtables defensively
 
 ```powershell
-# WRONG — silently creates a null-keyed entry; consumers get $null without knowing why
+# WRONG — throws "Index operation failed" as soon as one $item.Id is $null
 $lookup = @{}
 foreach ($item in $items) {
     $lookup[$item.Id] = $item.DisplayName

@@ -115,12 +115,12 @@ $proc.MainModule | Select-Object -Property *
 
 ### Inspecting deserialized objects (PSRemoting, Import-Clixml)
 
-Objects returned through `Invoke-Command` or imported from XML are **deserialized** — they lose their original methods. `Get-Member` will show `TypeName: Deserialized.System.Diagnostics.Process`. Only properties (as NoteProperty) are available; methods will not be present.
+Objects returned through `Invoke-Command` or imported from XML are **deserialized** — they lose their original methods. `Get-Member` will show `TypeName: Deserialized.System.Diagnostics.Process`. Properties are still available (a mix of Property and NoteProperty members); the original type's methods are not.
 
 ```powershell
 $remoteProcs = Invoke-Command -ComputerName Server01 -ScriptBlock { Get-Process }
 $remoteProcs | Get-Member   # TypeName: Deserialized.System.Diagnostics.Process
-                             # Methods: absent — only NoteProperty members exist
+                             # Original methods such as Kill() are absent
 ```
 
 ---

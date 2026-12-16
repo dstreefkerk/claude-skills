@@ -44,7 +44,7 @@ Load these when needed for detailed patterns, examples, and gotchas:
 | State-changing | `SupportsShouldProcess` + `$PSCmdlet.ShouldProcess()` |
 | Output | Emit `[PSCustomObject]`; never `Write-Host` for data |
 | Errors | `try/catch` with `-ErrorAction Stop`; never empty catch |
-| Arrays | Capture `foreach` output directly — never `+=` in loops |
+| Arrays | Capture `foreach` output directly, wrapped in `@()` if `.Count` is used — never `+=` in loops |
 | WMI | `Get-CimInstance` not `Get-WmiObject` |
 | Events | `Get-WinEvent` not `Get-EventLog` |
 | Secrets | `PSCredential`/`SecureString`/SecretManagement vault — no plaintext |
@@ -104,7 +104,7 @@ These are non-negotiable. Apply them to every script and function.
 | `Add-Type` in potentially CLM environments | Cmdlet-based alternatives |
 | `continue`/`break` inside `ForEach-Object` | `return` to skip an item — with no enclosing loop, `continue` quietly terminates the runspace |
 | `if ($array -eq $null)` | `if ($null -eq $array)` (left-side null check) |
-| `if ($results)` to test for empty collection | `if ($results.Count -gt 0)` |
+| `if ($results)` to test for empty collection | `$results = @(...)`, then `if ($results.Count -gt 0)` — without `@()`, an empty result is `$null` and `.Count` throws under strict mode |
 | `-Encoding utf8` without knowing PS version | PS7+ only: `-Encoding utf8NoBOM`. PS5.1 or both: `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |
 | `"abc" -contains "ab"` for substring | `"abc".Contains("ab")` or `"abc" -match "ab"` |
 | `-like "pattern\d+"` (regex in glob) | `-match "pattern\d+"` for regex patterns |
@@ -114,6 +114,7 @@ These are non-negotiable. Apply them to every script and function.
 | `Write-Output $x` (usually) | Just emit `$x` implicitly; use `Write-Output -NoEnumerate` only for arrays |
 | Inconsistent output types per code path | Always emit the same type; use error stream for errors |
 | No `[OutputType()]` on functions | Declare `[OutputType([PSCustomObject])]` on functions with defined output |
+| `Invoke-WebRequest` without `-UseBasicParsing` on PS5.1 | Always add `-UseBasicParsing` — since the December 2025 updates PS5.1 prompts without it, which hangs unattended scripts (see `api-and-web.md`) |
 | `Invoke-RestMethod` without `$ProgressPreference` | Set `$ProgressPreference = 'SilentlyContinue'` at script top for non-interactive use |
 | Parameter named `Verbose`, `Debug`, `WhatIf`, etc. | These are reserved by `[CmdletBinding()]` — rename to avoid conflicts |
 | Parameter named `Error`, `Input`, `Host`, `Args` | These shadow automatic variables — use distinct names |
@@ -128,10 +129,10 @@ These are non-negotiable. Apply them to every script and function.
 | `Import-Module MyModule; [ClassType]::new()` | `using module MyModule` required for class types |
 | `hidden` property assumed private | `hidden` properties ARE serialized by `ConvertTo-Json` |
 | `$obj.Prop` on object that may lack `Prop` | `if ($obj.PSObject.Properties['Prop']) { $obj.Prop }` — safe under `Set-StrictMode` and avoids `PropertyNotFoundException` |
-| `$hash[$key]` without null-guarding the key | `if ($key) { $hash[$key] }` — null key crashes `Dictionary<TKey,TValue>`; guard first |
-| `$hash.ContainsKey($key)` without null guard | `$key -and $hash.ContainsKey($key)` — null argument throws on `Dictionary<>` types |
+| `$hash[$key]` without null-guarding the key | `if ($key) { $hash[$key] }` — a null key throws on hashtables and `Dictionary<TKey,TValue>`; guard first |
+| `$hash.ContainsKey($key)` without null guard | `$key -and $hash.ContainsKey($key)` — a null argument throws on hashtables and `Dictionary<>` types |
 | Loop body with no null guard on `$item` | `if ($null -eq $item) { continue }` at top — API/pipeline collections can contain null entries |
-| Building lookup without guarding key or value | Check `if ($id -and $value)` before `$lookup[$id] = $value` — null keys create silent corrupt entries |
+| Building lookup without guarding key or value | Check `if ($id -and $value)` before `$lookup[$id] = $value` — a null key throws |
 | `$connector | Add-Member ...; $connector._Prop` | Verify with `if ($obj.PSObject.Properties['_Prop'])` — `Add-Member` silently fails on read-only objects |
 | `return ,$array` in function + `@(Func)` at call site | Double-wrap bug: `$items = @(Func)` when function returns `,$arr` gives a 1-element wrapper; use direct assignment `$items = Func` |
 
@@ -175,6 +176,7 @@ Before finalising any generated PowerShell, verify:
 - [ ] No parameter names clash with common parameters (`Verbose`, `Debug`, `WhatIf`, `Confirm`, `ErrorAction`, etc.)
 - [ ] No parameter names shadow automatic variables (`Error`, `Input`, `Host`, `Args`, `This`)
 - [ ] `[OutputType()]` declared on functions that emit a defined object type
+- [ ] `-UseBasicParsing` on every `Invoke-WebRequest` call that may run on PS5.1
 - [ ] `$ProgressPreference = 'SilentlyContinue'` set in non-interactive scripts that call `Invoke-WebRequest`/`Invoke-RestMethod`
 - [ ] `Write-Host` not used for data — only for interactive UI messages
 - [ ] String building in loops uses `-join`, not `+=` (790× slower at scale)
