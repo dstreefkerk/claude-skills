@@ -102,7 +102,7 @@ These are non-negotiable. Apply them to every script and function.
 | `New-Object PSObject -Property @{}` | `[PSCustomObject]@{}` (3x faster, cleaner) |
 | `[array]::new()` or `List[T]::new()` in CLM | Capture `foreach` output directly |
 | `Add-Type` in potentially CLM environments | Cmdlet-based alternatives |
-| `continue` inside `ForEach-Object` | `return` (acts as continue in pipeline context) |
+| `continue`/`break` inside `ForEach-Object` | `return` to skip an item — `continue` silently stops the whole script when no loop encloses it |
 | `if ($array -eq $null)` | `if ($null -eq $array)` (left-side null check) |
 | `if ($results)` to test for empty collection | `if ($results.Count -gt 0)` |
 | `-Encoding utf8` without knowing PS version | PS7+ only: `-Encoding utf8NoBOM`. PS5.1 or both: `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |

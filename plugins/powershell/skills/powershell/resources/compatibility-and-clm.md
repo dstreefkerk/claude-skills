@@ -61,7 +61,10 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 }
 
 # Cross-platform OS check (portable):
-$isWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
+# Don't name it $isWindows: variable names are case-insensitive, so in PS6+ that targets the
+# read-only automatic $IsWindows. The assignment fails with a non-terminating error and the
+# script carries on using the built-in value.
+$onWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 ```
 
 ### `String.Split()` behaviour change
@@ -79,7 +82,9 @@ $isWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 
 ### `$IsWindows` portability
 
-`$IsWindows` does not exist in PS 5.1 — it evaluates to `$null` (falsy). The portable pattern:
+`$IsWindows` does not exist in PS 5.1. It evaluates to `$null` (falsy), or throws under `Set-StrictMode`
+(reading an unset variable is an error). The portable pattern checks the edition first, so `-or`
+never reads `$IsWindows` on 5.1:
 
 ```powershell
 # ✅ Portable: works on PS 5.1 (Desktop) and PS 7+ (Core/Windows)
@@ -90,7 +95,8 @@ elseif ($IsLinux -or $IsMacOS) {
     $tempPath = '/tmp'
 }
 
-# ❌ WRONG in PS 5.1 — $IsWindows is $null (falsy), so this always goes to else
+# ❌ WRONG in PS 5.1 — $IsWindows is $null (falsy), so this always goes to else;
+#    under Set-StrictMode it throws instead
 if ($IsWindows) { ... }
 ```
 
