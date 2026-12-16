@@ -72,7 +72,8 @@ if ($env:MY_FLAG -ne 'False') { ... }
 # Output: 1 2 4 5
 
 # 'continue' (and 'break') inside ForEach-Object is NOT an error — it is worse.
-# It looks for an enclosing loop; with none, it silently stops the rest of the script.
+# It searches up the call stack for an enclosing loop, switch or trap. If it finds none,
+# the runspace is quietly terminated (about_Continue): the rest of the script never runs.
 & {
     1..5 | ForEach-Object { if ($_ -eq 3) { continue }; $_ }
     'after pipeline'
@@ -366,8 +367,8 @@ function Set-Config {
 An explicit `-Verbose` on the call does work: `Test-Verbose -Verbose` produces verbose output from an
 advanced function in a module. What does not reach module code is a preference *variable* set in the
 caller's scope — `$VerbosePreference = 'Continue'` in a script, or the preference a calling function
-received through its own `-Verbose`. Module functions run in the module's session state and see the
-global value, not the caller's.
+received through its own `-Verbose`. Module functions don't run in a child scope of the caller: the
+module has its own session state, linked to the scope it was imported into (about_Scopes).
 
 ```powershell
 # VerboseDemo.psm1

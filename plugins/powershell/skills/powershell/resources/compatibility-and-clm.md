@@ -26,6 +26,8 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 # In PS5.1: -Encoding utf8 writes UTF-8 WITH BOM (0xEF 0xBB 0xBF prefix)
 # In PS7+:  -Encoding utf8 writes UTF-8 WITHOUT BOM
 # This silently breaks files consumed by tools that hate BOM (Linux, JSON parsers, etc.)
+# PS5.1 defaults with no -Encoding: Out-File and > / >> write UTF-16LE;
+# Set-Content and Add-Content write ANSI (system code page). PS6+ defaults to UTF-8 without BOM.
 
 # ✅ PS7+ only — PS5.1 has no utf8NoBOM value and fails with a parameter binding error:
 Set-Content -Path $path -Value $content -Encoding utf8NoBOM
@@ -48,7 +50,10 @@ reads a BOM-less script as ANSI (the system code page), so any non-ASCII charact
 Cyrillic, `–`, `“`, `✓`) is garbled and can cause parser errors. PS7+ reads BOM-less scripts as UTF-8.
 
 - Script contains only ASCII: encoding does not matter.
-- Script contains non-ASCII and may run on PS5.1: save as UTF-8 **with** BOM.
+- Script contains non-ASCII and may run on PS5.1: save as UTF-8 **with** BOM. This is Microsoft's
+  advice in `about_Character_Encoding`.
+- Script runs only on PS7+ on Linux/macOS: a BOM can cause problems on Unix-like platforms, so
+  BOM-less UTF-8 is the better choice there.
 - PSScriptAnalyzer rule `PSUseBOMForUnicodeEncodedFile` flags this.
 
 ### Version-gating code
@@ -62,8 +67,9 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 
 # Cross-platform OS check (portable):
 # Don't name it $isWindows: variable names are case-insensitive, so in PS6+ that targets the
-# read-only automatic $IsWindows. The assignment fails with a non-terminating error and the
-# script carries on using the built-in value.
+# automatic $IsWindows. The assignment fails with a non-terminating error ("Cannot overwrite
+# variable IsWindows because it is read-only or constant") and the script carries on using the
+# built-in value. Never assign to automatic variables (about_Automatic_Variables).
 $onWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 ```
 

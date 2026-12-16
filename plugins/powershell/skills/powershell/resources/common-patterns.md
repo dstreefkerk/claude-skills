@@ -547,7 +547,7 @@ foreach ($item in $collection) {
 # ForEach-Object CMDLET:
 # - Required for pipeline streaming
 # - Never use 'continue' or 'break': they are not errors, but they act on the nearest
-#   enclosing loop — or, with none, silently stop the rest of the script
+#   enclosing loop — or, with none, quietly terminate the runspace (rest of script never runs)
 # - 'return' only exits the current script block iteration, NOT the enclosing script
 #   — use it to skip to the next item
 $collection | ForEach-Object {
