@@ -38,7 +38,7 @@ Load these when needed for detailed patterns, examples, and gotchas:
 | Structure | `#Requires` → help → `param()` → Functions → Main → Cleanup |
 | Strict Mode | `Set-StrictMode -Version Latest` always |
 | Indent | 4 spaces, ≤120 chars per line |
-| Encoding | UTF-8 without BOM; `-Encoding utf8NoBOM` on PS7+ only — not a valid value in PS5.1 (see `compatibility-and-clm.md`) |
+| Encoding | Output files: UTF-8 without BOM; `-Encoding utf8NoBOM` on PS7+ only — not a valid value in PS5.1. Script files (`.ps1`/`.psm1`/`.psd1`) with non-ASCII text: UTF-8 **with** BOM, or PS5.1 misreads them (see `compatibility-and-clm.md`) |
 | Naming | PascalCase functions/params, camelCase locals |
 | Functions | Always `[CmdletBinding()]`; Verb-Noun singular nouns |
 | State-changing | `SupportsShouldProcess` + `$PSCmdlet.ShouldProcess()` |
@@ -159,7 +159,8 @@ Before finalising any generated PowerShell, verify:
 - [ ] Parameter variables not mutated; copied to local variables first
 - [ ] Lines ≤120 characters; 4-space indentation throughout
 - [ ] No positional parameter usage — all parameters named explicitly
-- [ ] Encoding explicit on all file I/O; `utf8NoBOM` used only where PS7+ is guaranteed (PS5.1 rejects it)
+- [ ] Encoding explicit on all file I/O; `utf8NoBOM` used only when the script has `#Requires -Version 7` (PS5.1 rejects it)
+- [ ] Script file saved as UTF-8 with BOM if it contains any non-ASCII character and may run on PS5.1
 - [ ] `$null` is on the LEFT side of all null comparisons
 - [ ] Empty collection checked with `.Count -eq 0`, not bare `if ($collection)`
 - [ ] `@($results)` used when `.Count` is needed on cmdlet output

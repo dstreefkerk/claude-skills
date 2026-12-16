@@ -15,8 +15,9 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 | `Split-Path -LeafBase` | ✗ | ✓ | `[IO.Path]::GetFileNameWithoutExtension($p)` |
 | `-AsHashtable` (ConvertFrom-Json) | ✗ | ✓ (PS6+) | `.PSObject.Properties` iteration |
 | `Get-Error` | ✗ | ✓ | `$Error[0] \| Select-Object *` |
-| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |
-| `-Encoding utf8NoBOM` | ✗ | ✓ (PS6+) | As above |
+| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` (FullLanguage only) |
+| `-Encoding utf8NoBOM` | ✗ | ✓ (PS6+) | As above; no cmdlet-only option in PS5.1 |
+| Reading a BOM-less `.ps1` | ANSI (system code page) | UTF-8 | Save scripts with non-ASCII text as UTF-8 with BOM |
 | `$PSNativeCommandUseErrorActionPreference` | ✗ | ✓ (PS7.3+) | Always check `$LASTEXITCODE` manually |
 
 ### File encoding — the PS5.1 / PS7+ trap
@@ -36,6 +37,19 @@ Set-Content -Path $path -Value $content -Encoding utf8NoBOM
 $text = $content -join [Environment]::NewLine
 [System.IO.File]::WriteAllText($fullPath, $text, [System.Text.UTF8Encoding]::new($false))
 ```
+
+If the script may run on PS5.1 under CLM, neither option is available: no cmdlet in PS5.1 writes UTF-8
+without a BOM. Write with `-Encoding utf8` (BOM) and make sure the consumer accepts it, or flag the gap to the user.
+
+### Script file encoding — the opposite case
+
+The rule above is for files a script *writes*. The `.ps1`/`.psm1`/`.psd1` file itself is different: PS5.1
+reads a BOM-less script as ANSI (the system code page), so any non-ASCII character (accented names,
+Cyrillic, `–`, `“`, `✓`) is garbled and can cause parser errors. PS7+ reads BOM-less scripts as UTF-8.
+
+- Script contains only ASCII: encoding does not matter.
+- Script contains non-ASCII and may run on PS5.1: save as UTF-8 **with** BOM.
+- PSScriptAnalyzer rule `PSUseBOMForUnicodeEncodedFile` flags this.
 
 ### Version-gating code
 
