@@ -30,7 +30,8 @@ if ($results) {
     # DOES NOT RUN, although there is one result
 }
 
-# CORRECT check — $results must come from @(...): if it is $null, .Count throws under strict mode
+# CORRECT check — $results must come from @(...): if it is $null or a single object,
+# .Count throws under strict mode
 if ($results.Count -eq 0) { ... }      # Empty
 if ($results.Count -gt 0) { ... }      # Non-empty
 ```
@@ -39,7 +40,7 @@ if ($results.Count -gt 0) { ... }      # Non-empty
 
 ```powershell
 $result = Get-ADUser -Filter { Name -eq 'Bob' }
-# If exactly one result: $result is a single ADUser object, not an array — $result.Count may be $null
+# If exactly one result: $result is a single ADUser object, not an array — $result.Count throws under strict mode
 
 # Always force to array when .Count will be used:
 $results = @(Get-ADUser -Filter { Department -eq 'IT' })

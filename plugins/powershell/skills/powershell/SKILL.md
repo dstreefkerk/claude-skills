@@ -99,12 +99,12 @@ These are non-negotiable. Apply them to every script and function.
 | `Out-Null` in hot paths | `[void](...)` or `$null = ...` (no pipeline overhead) |
 | `Where-Object` when source has `-Filter` | Use `-Filter` on the source cmdlet |
 | `ForEach-Object { $_.Prop }` for single property | `Select-Object -ExpandProperty Prop` |
-| `New-Object PSObject -Property @{}` | `[PSCustomObject]@{}` (3x faster, cleaner) |
+| `New-Object PSObject -Property @{}` | `[PSCustomObject]@{}` (3x faster, cleaner); keep `New-Object` only as the fallback where CLM rejects the cast |
 | `[array]::new()` or `List[T]::new()` in CLM | Capture `foreach` output directly |
 | `Add-Type` in potentially CLM environments | Cmdlet-based alternatives |
 | `continue`/`break` inside `ForEach-Object` | `return` to skip an item — with no enclosing loop, `continue` quietly terminates the runspace |
 | `if ($array -eq $null)` | `if ($null -eq $array)` (left-side null check) |
-| `if ($results)` to test for empty collection | `$results = @(...)`, then `if ($results.Count -gt 0)` — without `@()`, an empty result is `$null` and `.Count` throws under strict mode |
+| `if ($results)` to test for empty collection | `$results = @(...)`, then `if ($results.Count -gt 0)` — without `@()`, no result is `$null` and one result is a scalar; `.Count` throws on both under strict mode |
 | `-Encoding utf8` without knowing PS version | PS7+ only: `-Encoding utf8NoBOM`. PS5.1 or both: `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |
 | `"abc" -contains "ab"` for substring | `"abc".Contains("ab")` or `"abc" -match "ab"` |
 | `-like "pattern\d+"` (regex in glob) | `-match "pattern\d+"` for regex patterns |

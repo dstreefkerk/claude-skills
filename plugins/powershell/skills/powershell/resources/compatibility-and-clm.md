@@ -67,9 +67,9 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 
 # Cross-platform OS check (portable):
 # Don't name it $isWindows: variable names are case-insensitive, so in PS6+ that targets the
-# automatic $IsWindows. The assignment fails with a non-terminating error ("Cannot overwrite
-# variable IsWindows because it is read-only or constant") and the script carries on using the
-# built-in value. Never assign to automatic variables (about_Automatic_Variables).
+# automatic $IsWindows. The assignment fails ("Cannot overwrite variable IsWindows because it
+# is read-only or constant"). The error stops only that statement, so outside try/catch the script
+# carries on using the built-in value. Never assign to automatic variables (about_Automatic_Variables).
 $onWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 ```
 
@@ -149,7 +149,7 @@ $ExecutionContext.SessionState.LanguageMode
 
 ### What CLM allows
 
-- `[PSCustomObject]@{...}` — listed as allowed in `about_Language_Modes`, but the cast can fail with "Only core types are supported in this language mode". Test it under the real policy
+- `[PSCustomObject]@{...}` — listed as allowed in `about_Language_Modes`, but the cast can fail with "Only core types are supported in this language mode". Test it under the real policy. If it fails, use `New-Object -TypeName PSObject -Property ([ordered]@{...})`, which works under CLM
 - `[ordered]@{...}` — always safe
 - Primitive type accelerators: `[int]`, `[string]`, `[bool]`, `[datetime]`, `[guid]`, `[timespan]`, `[version]`
 - `[regex]` and `-match`, `-replace`, `-split`
@@ -164,9 +164,15 @@ $ExecutionContext.SessionState.LanguageMode
 $list = [System.Collections.Generic.List[PSObject]]::new()
 
 # ✅ CLM-SAFE: Capture foreach output (also cleaner)
-$list = foreach ($item in $source) {
+$list = @(foreach ($item in $source) {
     [PSCustomObject]@{ Name = $item.Name }
-}
+})
+
+# If the [PSCustomObject] cast fails under your CLM policy, build the object with New-Object.
+# Pass an [ordered] hashtable to keep property order (a plain @{} does not).
+$list = @(foreach ($item in $source) {
+    New-Object -TypeName PSObject -Property ([ordered]@{ Name = $item.Name })
+})
 
 # ❌ CLM-UNSAFE: ArrayList is not an allowed type either (::new() and New-Object both fail)
 $list = [System.Collections.ArrayList]::new()

@@ -91,7 +91,8 @@ foreach ($item in $items) {
 }
 
 # Preferred — capture foreach output directly (no .NET types needed):
-# Keep the @(): with no output $results would be $null, and $results.Count throws under strict mode
+# Keep the @(): with no output $results would be $null, with one item a scalar —
+# $results.Count throws on both under strict mode
 $results = @(foreach ($item in $items) {
     [PSCustomObject]@{
         Name  = $item.Name
