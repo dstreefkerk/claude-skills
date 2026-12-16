@@ -17,7 +17,7 @@ pwsh.exe -ExecutionPolicy Bypass -File script.ps1
 
 ## Constrained Language Mode (CLM)
 
-CLM is the actual PowerShell security boundary. It restricts .NET type access, blocks COM objects, prevents `Add-Type`, and disallows arbitrary type conversion.
+CLM is the actual PowerShell security boundary. It restricts .NET type access, blocks all but three COM objects, prevents `Add-Type`, and disallows arbitrary type conversion.
 
 CLM must be enforced by a system-wide application control policy:
 

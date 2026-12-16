@@ -108,7 +108,7 @@ if ($IsWindows) { ... }
 
 ### `Import-Module -UseWindowsPowerShell` (migration bridge only)
 
-`Import-Module -UseWindowsPowerShell` (PS 7, Windows only) creates a background WinRM remoting session to a PS 5.1 process. **This introduces serialization overhead** — complex objects become deserialized `PSObject` instances with string-only properties and no methods.
+`Import-Module -UseWindowsPowerShell` (PS 7, Windows only) runs the module in a local background PS 5.1 process, using the same transport as PowerShell jobs. **This introduces serialization overhead** — complex objects come back as deserialized copies without their original methods. Simple values such as integers and dates keep their types.
 
 Use this only as a temporary migration bridge, not a permanent solution.
 
@@ -145,11 +145,11 @@ $ExecutionContext.SessionState.LanguageMode
 | `New-Object -TypeName SomeType` | Arbitrary type instantiation |
 | `Add-Type` (any form) | Type compilation/loading |
 | Method calls on unapproved types | Restricted method access |
-| COM objects (`New-Object -ComObject`) | COM interop |
+| COM objects (`New-Object -ComObject`) | COM interop — only `Scripting.Dictionary`, `Scripting.FileSystemObject` and `VBScript.RegExp` are permitted |
 
 ### What CLM allows
 
-- `[PSCustomObject]@{...}` — always safe
+- `[PSCustomObject]@{...}` — listed as allowed in `about_Language_Modes`, but the cast can fail with "Only core types are supported in this language mode". Test it under the real policy
 - `[ordered]@{...}` — always safe
 - Primitive type accelerators: `[int]`, `[string]`, `[bool]`, `[datetime]`, `[guid]`, `[timespan]`, `[version]`
 - `[regex]` and `-match`, `-replace`, `-split`
@@ -168,9 +168,8 @@ $list = foreach ($item in $source) {
     [PSCustomObject]@{ Name = $item.Name }
 }
 
-# ✅ CLM-SAFE: ArrayList (usually whitelisted)
+# ❌ CLM-UNSAFE: ArrayList is not an allowed type either (::new() and New-Object both fail)
 $list = [System.Collections.ArrayList]::new()
-[void]$list.Add($item)
 ```
 
 ```powershell

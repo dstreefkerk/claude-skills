@@ -62,7 +62,8 @@ finally {
 try {
     $result = Get-Item -Path $filePath -ErrorAction Stop
 }
-catch [System.IO.FileNotFoundException] {
+catch [System.Management.Automation.ItemNotFoundException] {
+    # Provider cmdlets (Get-Item, Get-Content, ...) throw this, not System.IO.FileNotFoundException
     $err = $_
     Write-Warning "File not found: $($err.Exception.Message)"
 }
@@ -89,13 +90,14 @@ foreach ($item in $items) {
     })
 }
 
-# Preferred — capture foreach output directly (works in FullLanguage AND CLM):
-$results = foreach ($item in $items) {
+# Preferred — capture foreach output directly (no .NET types needed):
+# Keep the @(): with no output $results would be $null, and $results.Count throws under strict mode
+$results = @(foreach ($item in $items) {
     [PSCustomObject]@{
         Name  = $item.Name
         Value = $item.Value
     }
-}
+})
 ```
 
 ## Splatting for long parameter lists
@@ -361,6 +363,13 @@ function Get-SafeProperty {
     )
 
     if ($null -eq $InputObject) { return $Default }
+    # Hashtable keys are not PSObject properties (e.g. ConvertFrom-Json -AsHashtable)
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        foreach ($key in $InputObject.Keys) {
+            if ($key -eq $Name) { return $InputObject[$key] }
+        }
+        return $Default
+    }
     if ($InputObject.PSObject.Properties[$Name]) {
         return $InputObject.PSObject.Properties[$Name].Value
     }

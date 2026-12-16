@@ -183,3 +183,19 @@ Set-PSReadLineOption -AddToHistoryHandler {
 ```powershell
 $ProgressPreference = 'SilentlyContinue'
 ```
+
+---
+
+## `Invoke-WebRequest` on PS 5.1: Always Use `-UseBasicParsing`
+
+Since the December 2025 security updates (CVE-2025-54100), `Invoke-WebRequest` in Windows PowerShell 5.1 shows a script execution warning and waits for confirmation unless `-UseBasicParsing` is used. Unattended scripts (scheduled tasks, CI, remote execution) can hang on that prompt. See [Microsoft's guidance](https://support.microsoft.com/en-us/topic/powershell-5-1-preventing-script-execution-from-web-content-7cb95559-655e-43fd-a8bd-ceef2406b705).
+
+```powershell
+# ✅ Per call
+$response = Invoke-WebRequest -Uri $uri -UseBasicParsing
+
+# ✅ Or once at the top of a script with many calls
+$PSDefaultParameterValues['Invoke-WebRequest:UseBasicParsing'] = $true
+```
+
+PS 6+ always uses basic parsing and accepts the switch for compatibility, so it is safe in scripts that target both editions.

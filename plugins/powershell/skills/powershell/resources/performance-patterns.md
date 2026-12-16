@@ -242,7 +242,7 @@ $lines = Get-Content -Path $logPath
 Community benchmarks report `[datetime]::Now` as ~10× faster than `Get-Date` in tight loops. The absolute difference per call is sub-millisecond — only matters in loops with thousands of iterations.
 
 ```powershell
-# ✅ In tight loops (FullLanguage only)
+# ✅ In tight loops ([datetime] is an allowed type, so this also works under CLM)
 $timestamp = [datetime]::Now
 
 # Fine everywhere else
