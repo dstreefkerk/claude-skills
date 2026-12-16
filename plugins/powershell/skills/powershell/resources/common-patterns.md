@@ -383,20 +383,21 @@ control whether a caller has strict mode set in their profile. See
 
 ```powershell
 # Named capture groups — access via $Matches.<name>
-if ($input -match '(?<user>\w+)@(?<domain>[\w.]+)') {
+# Don't name a variable $input — it is the automatic pipeline enumerator
+if ($text -match '(?<user>\w+)@(?<domain>[\w.]+)') {
     $user   = $Matches.user
     $domain = $Matches.domain
 }
 
 # Escape literal strings for use in regex patterns
 $pattern = [regex]::Escape($literalString)
-$result  = $input -match $pattern
+$result  = $text -match $pattern
 
 # Case-sensitive match
-if ($input -cmatch '^[A-Z]{3}$') { ... }
+if ($text -cmatch '^[A-Z]{3}$') { ... }
 
 # Replace with named backreference
-$output = $input -replace '(?<year>\d{4})-(?<month>\d{2})', '${month}/${year}'
+$output = $text -replace '(?<year>\d{4})-(?<month>\d{2})', '${month}/${year}'
 ```
 
 ## Filter at the source, not downstream
@@ -545,9 +546,10 @@ foreach ($item in $collection) {
 
 # ForEach-Object CMDLET:
 # - Required for pipeline streaming
-# - 'continue' is a syntax error — use 'return' to skip to next item
+# - Never use 'continue' or 'break': they are not errors, but they act on the nearest
+#   enclosing loop — or, with none, quietly terminate the runspace (rest of script never runs)
 # - 'return' only exits the current script block iteration, NOT the enclosing script
-# - 'break' exits the pipeline entirely (use carefully)
+#   — use it to skip to the next item
 $collection | ForEach-Object {
     if ($_.Skip) { return }     # Skips to next item (NOT an exit — acts like continue)
     Process-Item -Item $_

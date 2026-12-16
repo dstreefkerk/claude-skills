@@ -15,7 +15,9 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 | `Split-Path -LeafBase` | ✗ | ✓ | `[IO.Path]::GetFileNameWithoutExtension($p)` |
 | `-AsHashtable` (ConvertFrom-Json) | ✗ | ✓ (PS6+) | `.PSObject.Properties` iteration |
 | `Get-Error` | ✗ | ✓ | `$Error[0] \| Select-Object *` |
-| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | Always use `utf8NoBOM` explicitly |
+| `utf8` encoding meaning | WITH BOM | WITHOUT BOM | `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` (FullLanguage only) |
+| `-Encoding utf8NoBOM` | ✗ | ✓ (PS6+) | As above; no cmdlet-only option in PS5.1 |
+| Reading a BOM-less `.ps1` | ANSI (system code page) | UTF-8 | Save scripts with non-ASCII text as UTF-8 with BOM |
 | `$PSNativeCommandUseErrorActionPreference` | ✗ | ✓ (PS7.3+) | Always check `$LASTEXITCODE` manually |
 
 ### File encoding — the PS5.1 / PS7+ trap
@@ -24,11 +26,35 @@ When targeting both editions, **use the PS5.1-compatible form** and annotate PS7
 # In PS5.1: -Encoding utf8 writes UTF-8 WITH BOM (0xEF 0xBB 0xBF prefix)
 # In PS7+:  -Encoding utf8 writes UTF-8 WITHOUT BOM
 # This silently breaks files consumed by tools that hate BOM (Linux, JSON parsers, etc.)
+# PS5.1 defaults with no -Encoding: Out-File and > / >> write UTF-16LE;
+# Set-Content and Add-Content write ANSI (system code page). PS6+ defaults to UTF-8 without BOM.
 
-# Always use utf8NoBOM to be explicit and portable:
-$content | Out-File -FilePath $path -Encoding utf8NoBOM
+# ✅ PS7+ only — PS5.1 has no utf8NoBOM value and fails with a parameter binding error:
 Set-Content -Path $path -Value $content -Encoding utf8NoBOM
+
+# ✅ Portable (PS5.1 and PS7+): UTF-8 without BOM via .NET
+# - Use a full path: .NET resolves relative paths against the process directory, not $PWD
+# - Joins array content with newlines and adds no trailing newline
+# - FullLanguage only: blocked under CLM
+$text = $content -join [Environment]::NewLine
+[System.IO.File]::WriteAllText($fullPath, $text, [System.Text.UTF8Encoding]::new($false))
 ```
+
+If the script may run on PS5.1 under CLM, neither option is available: no cmdlet in PS5.1 writes UTF-8
+without a BOM. Write with `-Encoding utf8` (BOM) and make sure the consumer accepts it, or flag the gap to the user.
+
+### Script file encoding — the opposite case
+
+The rule above is for files a script *writes*. The `.ps1`/`.psm1`/`.psd1` file itself is different: PS5.1
+reads a BOM-less script as ANSI (the system code page), so any non-ASCII character (accented names,
+Cyrillic, `–`, `“`, `✓`) is garbled and can cause parser errors. PS7+ reads BOM-less scripts as UTF-8.
+
+- Script contains only ASCII: encoding does not matter.
+- Script contains non-ASCII and may run on PS5.1: save as UTF-8 **with** BOM. This is Microsoft's
+  advice in `about_Character_Encoding`.
+- Script runs only on PS7+ on Linux/macOS: a BOM can cause problems on Unix-like platforms, so
+  BOM-less UTF-8 is the better choice there.
+- PSScriptAnalyzer rule `PSUseBOMForUnicodeEncodedFile` flags this.
 
 ### Version-gating code
 
@@ -40,7 +66,11 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 }
 
 # Cross-platform OS check (portable):
-$isWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
+# Don't name it $isWindows: variable names are case-insensitive, so in PS6+ that targets the
+# automatic $IsWindows. The assignment fails with a non-terminating error ("Cannot overwrite
+# variable IsWindows because it is read-only or constant") and the script carries on using the
+# built-in value. Never assign to automatic variables (about_Automatic_Variables).
+$onWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 ```
 
 ### `String.Split()` behaviour change
@@ -58,7 +88,9 @@ $isWindows = $Env:OS -eq 'Windows_NT' -or $PSVersionTable.Platform -eq 'Win32NT'
 
 ### `$IsWindows` portability
 
-`$IsWindows` does not exist in PS 5.1 — it evaluates to `$null` (falsy). The portable pattern:
+`$IsWindows` does not exist in PS 5.1. It evaluates to `$null` (falsy), or throws under `Set-StrictMode`
+(reading an unset variable is an error). The portable pattern checks the edition first, so `-or`
+never reads `$IsWindows` on 5.1:
 
 ```powershell
 # ✅ Portable: works on PS 5.1 (Desktop) and PS 7+ (Core/Windows)
@@ -69,7 +101,8 @@ elseif ($IsLinux -or $IsMacOS) {
     $tempPath = '/tmp'
 }
 
-# ❌ WRONG in PS 5.1 — $IsWindows is $null (falsy), so this always goes to else
+# ❌ WRONG in PS 5.1 — $IsWindows is $null (falsy), so this always goes to else;
+#    under Set-StrictMode it throws instead
 if ($IsWindows) { ... }
 ```
 

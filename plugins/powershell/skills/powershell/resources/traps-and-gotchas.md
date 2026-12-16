@@ -14,13 +14,20 @@ if ($value -eq $null) { }    # If $value is @($null, 1, 2), this returns $null (
 if ($null -eq $value) { }
 ```
 
-### Empty array is TRUTHY — use `.Count`
+### Collection truthiness depends on the elements — use `.Count`
+
+An empty array is falsy, but a one-element array takes the truthiness of its only element.
+So `if ($results)` is wrong when the only result is `0`, `''`, `$false` or `$null`.
 
 ```powershell
-$results = @()
+if (@()) { 'runs' } else { 'does not run' }   # does not run — empty array is falsy
+[bool]@(0)          # False — one element: takes the truthiness of that element
+[bool]@($false)     # False
+[bool]@(0, 0)       # True  — two or more elements: always truthy
 
+$results = @(Get-Something)   # suppose it returns a single 0
 if ($results) {
-    # THIS EXECUTES — empty array is truthy in PowerShell!
+    # DOES NOT RUN, although there is one result
 }
 
 # CORRECT check:
@@ -64,10 +71,17 @@ if ($env:MY_FLAG -ne 'False') { ... }
 }
 # Output: 1 2 4 5
 
-# 'continue' is a SYNTAX ERROR inside ForEach-Object — use 'return' instead
-1..5 | ForEach-Object {
-    if ($_ -eq 3) { continue }  # ERROR: The 'continue' statement is not valid
+# 'continue' (and 'break') inside ForEach-Object is NOT an error — it is worse.
+# It searches up the call stack for an enclosing loop, switch or trap. If it finds none,
+# the runspace is quietly terminated (about_Continue): the rest of the script never runs.
+& {
+    1..5 | ForEach-Object { if ($_ -eq 3) { continue }; $_ }
+    'after pipeline'
 }
+'after block'
+# Output: 1 2   — neither 'after pipeline' nor 'after block' runs, and no error is raised
+# Inside an outer loop, it acts on THAT loop instead, abandoning the rest of the pipeline.
+# Use 'return' to skip an item.
 
 # If you need break/continue semantics, use the foreach statement instead:
 foreach ($i in 1..5) {
@@ -84,7 +98,8 @@ foreach ($i in 1..5) {
 [bool]""        # Returns $false — empty string
 [bool]$null     # Returns $false
 
-# Only these values are falsy: $false, $null, 0, 0.0, "" (empty string), @() (empty array — actually truthy, see above!)
+# Falsy: $false, $null, 0, 0.0, "" (empty string), @() (empty array),
+# and a one-element array whose element is falsy (@(0), @($false)) — see above
 ```
 
 ---
@@ -154,7 +169,7 @@ if ($email -match '^\w+@[\w.]+\.\w+$') { ... }          # regex
 # Escape literal strings before using as regex patterns:
 $literal = "C:\Users\bob"
 $escaped = [regex]::Escape($literal)    # Escapes backslashes, etc.
-$result  = $input -replace $escaped, $replacement
+$result  = $text -replace $escaped, $replacement
 ```
 
 ---
@@ -279,7 +294,7 @@ function Get-ServerInfo {
 
     [PSCustomObject]@{
         Name   = $ComputerName
-        Uptime = (Get-Date) - (gcim Win32_OperatingSystem).LastBootUpTime
+        Uptime = (Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     }
 }
 ```
@@ -347,9 +362,24 @@ function Set-Config {
 
 ---
 
-## `$VerbosePreference` Does Not Propagate into Module Functions
+## Caller's `$VerbosePreference` Does Not Propagate into Module Functions
 
-Module functions do **not** inherit `$VerbosePreference` from the caller. Calling a module function with `-Verbose` will not produce verbose output from inside the module unless you explicitly capture and forward the preference:
+An explicit `-Verbose` on the call does work: `Test-Verbose -Verbose` produces verbose output from an
+advanced function in a module. What does not reach module code is a preference *variable* set in the
+caller's scope — `$VerbosePreference = 'Continue'` in a script, or the preference a calling function
+received through its own `-Verbose`. Module functions don't run in a child scope of the caller: the
+module has its own session state, linked to the scope it was imported into (about_Scopes).
+
+```powershell
+# VerboseDemo.psm1
+function Test-Verbose { [CmdletBinding()] param() Write-Verbose 'verbose from module' }
+
+Import-Module .\VerboseDemo.psm1
+Test-Verbose -Verbose                                  # VERBOSE: verbose from module
+& { $VerbosePreference = 'Continue'; Test-Verbose }    # nothing
+```
+
+To make a module function honour the caller's preference variable, capture and forward it:
 
 ```powershell
 function Invoke-ModuleWork {

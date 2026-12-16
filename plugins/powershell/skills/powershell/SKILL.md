@@ -38,7 +38,7 @@ Load these when needed for detailed patterns, examples, and gotchas:
 | Structure | `#Requires` → help → `param()` → Functions → Main → Cleanup |
 | Strict Mode | `Set-StrictMode -Version Latest` always |
 | Indent | 4 spaces, ≤120 chars per line |
-| Encoding | UTF-8 without BOM; always specify `-Encoding utf8NoBOM` explicitly |
+| Encoding | Output files: UTF-8 without BOM; `-Encoding utf8NoBOM` on PS7+ only — not a valid value in PS5.1. Script files (`.ps1`/`.psm1`/`.psd1`) with non-ASCII text: UTF-8 **with** BOM, or PS5.1 misreads them (see `compatibility-and-clm.md`) |
 | Naming | PascalCase functions/params, camelCase locals |
 | Functions | Always `[CmdletBinding()]`; Verb-Noun singular nouns |
 | State-changing | `SupportsShouldProcess` + `$PSCmdlet.ShouldProcess()` |
@@ -102,10 +102,10 @@ These are non-negotiable. Apply them to every script and function.
 | `New-Object PSObject -Property @{}` | `[PSCustomObject]@{}` (3x faster, cleaner) |
 | `[array]::new()` or `List[T]::new()` in CLM | Capture `foreach` output directly |
 | `Add-Type` in potentially CLM environments | Cmdlet-based alternatives |
-| `continue` inside `ForEach-Object` | `return` (acts as continue in pipeline context) |
+| `continue`/`break` inside `ForEach-Object` | `return` to skip an item — with no enclosing loop, `continue` quietly terminates the runspace |
 | `if ($array -eq $null)` | `if ($null -eq $array)` (left-side null check) |
 | `if ($results)` to test for empty collection | `if ($results.Count -gt 0)` |
-| `-Encoding utf8` without knowing PS version | `-Encoding utf8NoBOM` (explicit, portable) |
+| `-Encoding utf8` without knowing PS version | PS7+ only: `-Encoding utf8NoBOM`. PS5.1 or both: `[System.IO.File]::WriteAllText()` with `UTF8Encoding($false)` |
 | `"abc" -contains "ab"` for substring | `"abc".Contains("ab")` or `"abc" -match "ab"` |
 | `-like "pattern\d+"` (regex in glob) | `-match "pattern\d+"` for regex patterns |
 | `String "False"` as a boolean | Explicit `-eq 'True'` or `-eq $true` comparison |
@@ -159,7 +159,8 @@ Before finalising any generated PowerShell, verify:
 - [ ] Parameter variables not mutated; copied to local variables first
 - [ ] Lines ≤120 characters; 4-space indentation throughout
 - [ ] No positional parameter usage — all parameters named explicitly
-- [ ] `-Encoding utf8NoBOM` specified on all file I/O operations
+- [ ] Encoding explicit on all file I/O; `utf8NoBOM` used only when the script has `#Requires -Version 7` (PS5.1 rejects it)
+- [ ] Script file saved as UTF-8 with BOM if it contains any non-ASCII character and may run on PS5.1
 - [ ] `$null` is on the LEFT side of all null comparisons
 - [ ] Empty collection checked with `.Count -eq 0`, not bare `if ($collection)`
 - [ ] `@($results)` used when `.Count` is needed on cmdlet output

@@ -47,7 +47,7 @@ $report = @(foreach ($entry in $logEntries) {
 }) -join "`n"
 
 # ✅ ALSO GOOD: pipeline with -join
-$csv = $users | ForEach-Object { "$($_.Name),$($_.Email)" } | Out-String
+$csv = ($users | ForEach-Object { "$($_.Name),$($_.Email)" }) -join "`n"
 
 # ❌ NEVER: string += in loops
 $report = ''
